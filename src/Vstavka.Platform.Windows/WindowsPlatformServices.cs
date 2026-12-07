@@ -26,7 +26,8 @@ public sealed class WindowsPlatformServices : IPlatformServices
         var backend = new Win32Clipboard(window);
         var defaultSettings = new AppSettings();
         Func<AppSettings> currentSettings = settings ?? (() => defaultSettings);
-        clipboard = new WindowsClipboard(window, backend, new WindowsClipboardImages(), new WindowsSourceIcons(), currentSettings);
+        clipboard = new WindowsClipboard(window, backend, new WindowsClipboardImages(), new WindowsSourceIcons(), currentSettings,
+            storeProfile: StoreProfile);
         ClipboardSounds = new WindowsClipboardSounds(clipboard, currentSettings);
         hotkey = new WindowsHotkey(window);
         Paste = new WindowsPaste(new Win32Paste(), () => backend.Sequence, () => clipboard.LastWrittenSequence);

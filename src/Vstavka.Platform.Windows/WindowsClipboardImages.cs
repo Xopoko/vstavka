@@ -13,6 +13,72 @@ internal sealed class WindowsClipboardImages : IWindowsClipboardImages
     private const int DibV5HeaderSize = 124;
     private const uint Srgb = 0x73524742;
 
+    internal static byte[] RestoreLegacyWpfPng(byte[] png)
+    {
+        if (!ClipboardImageLimits.FitsPngDimensions(png) || png[24] != 8 || png[25] != 6)
+            return png;
+
+        // The WPF bitmap capture encoded 8-bit RGBA and wrote these chunks before the image data.
+        ReadOnlySpan<byte> chunks = png.AsSpan(33);
+        if (!SkipPngChunk(ref chunks, "sRGB"u8, 1) || !SkipPngChunk(ref chunks, "gAMA"u8, 4) ||
+            !SkipPngChunk(ref chunks, "pHYs"u8, 9) || chunks.Length < 8 || !chunks[4..8].SequenceEqual("IDAT"u8))
+            return png;
+
+        try
+        {
+            using var stream = new MemoryStream(png, writable: false);
+            using var image = Image.FromStream(stream, useEmbeddedColorManagement: false, validateImageData: true);
+            return image is Bitmap bitmap && MakeOpaqueIfAlphaIsMissing(bitmap) ? SavePng(bitmap) ?? png : png;
+        }
+        catch (Exception error) when (error is ArgumentException or ExternalException or IOException or OutOfMemoryException)
+        {
+            return png;
+        }
+    }
+
+    private static bool SkipPngChunk(ref ReadOnlySpan<byte> png, ReadOnlySpan<byte> type, int dataLength)
+    {
+        var chunkLength = dataLength + 12;
+        if (png.Length < chunkLength || BinaryPrimitives.ReadInt32BigEndian(png) != dataLength || !png[4..8].SequenceEqual(type))
+            return false;
+        png = png[chunkLength..];
+        return true;
+    }
+
+    private static bool MakeOpaqueIfAlphaIsMissing(Bitmap bitmap)
+    {
+        var bounds = new Rectangle(0, 0, bitmap.Width, bitmap.Height);
+        var data = bitmap.LockBits(bounds, ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
+        try
+        {
+            var row = new int[bitmap.Width];
+            var hasColor = false;
+            for (var y = 0; y < bitmap.Height; y++)
+            {
+                Marshal.Copy(data.Scan0 + y * data.Stride, row, 0, row.Length);
+                foreach (var pixel in row)
+                {
+                    if ((uint)pixel >> 24 != 0)
+                        return false;
+                    hasColor |= pixel != 0;
+                }
+            }
+            if (!hasColor)
+                return false;
+
+            for (var y = 0; y < bitmap.Height; y++)
+            {
+                var address = data.Scan0 + y * data.Stride;
+                Marshal.Copy(address, row, 0, row.Length);
+                for (var x = 0; x < row.Length; x++)
+                    row[x] |= unchecked((int)0xFF000000);
+                Marshal.Copy(row, 0, address, row.Length);
+            }
+            return true;
+        }
+        finally { bitmap.UnlockBits(data); }
+    }
+
     public byte[]? CapturePng(ClipboardFormat format, byte[] bytes)
     {
         if (format == ClipboardFormat.Png)

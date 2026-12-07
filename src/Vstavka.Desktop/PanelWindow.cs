@@ -718,7 +718,7 @@ internal sealed partial class PanelWindow : Window
 
     private ClipCardView CreateCard(ClipItem item)
     {
-        var card = new ClipCardView(item, _history.Store, () => TogglePin(item));
+        var card = new ClipCardView(item, _history, () => TogglePin(item));
         var menu = new ContextMenu { FlowDirection = FlowDirection };
         menu.Items.Add(Option(ClipboardOnly ? "Copy" : "Paste", () => _ = PasteAsync(item, false), new KeyGesture(Key.Enter)));
         menu.Items.Add(Option(ClipboardOnly ? "CopyPlain" : "PastePlain", () => _ = PasteAsync(item, true), new KeyGesture(Key.Enter, KeyModifiers.Shift)));

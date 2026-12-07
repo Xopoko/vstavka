@@ -136,6 +136,8 @@ internal sealed class DesktopHistory
         ScheduleSave();
     }
 
+    internal byte[]? GetImageBytes(ClipItem item) => _windowsStoreProfile?.GetHistoryImageBytes(item) ?? item.ImageBytes;
+
     public string? WriteToClipboard(ClipItem item, bool plainText = false)
     {
         try

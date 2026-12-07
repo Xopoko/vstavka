@@ -19,6 +19,13 @@ public sealed class WindowsStoreProfile
     public bool HasClipboardConsent => HasLegacyConsent || File.Exists(Path.Combine(DataDirectory, ConsentFile));
     private bool HasLegacyConsent => File.Exists(Path.Combine(DataDirectory, LegacyConsentFile));
 
+    public byte[]? GetHistoryImageBytes(ClipItem item)
+    {
+        var png = item.ImageBytes;
+        return OperatingSystem.IsWindows() && item.Kind == ClipKind.Image && !item.HasNativePng &&
+            png is not null && HasLegacyConsent ? WindowsClipboardImages.RestoreLegacyWpfPng(png) : png;
+    }
+
     public bool TryGrantClipboardConsent()
     {
         try

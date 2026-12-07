@@ -17,6 +17,8 @@ internal static class Program
             Run("Copy and paste sounds contain distinct, volume-scaled PCM", Waveforms);
         Run("Preview startup registration and failure", StartupRegistration);
         Run("Store profile preserves legacy history and separates first-run consent", StoreUpgrade);
+        if (OperatingSystem.IsWindows())
+            Run("Legacy WPF image previews and paste recover missing alpha", LegacyImageUpgrade);
         Run("Paste restores the target and handles failure", Paste);
         Run("Preview isolation and Windows image conversion", IsolationAndCodecs);
     }
@@ -457,6 +459,52 @@ internal static class Program
         var rgbPng = images.CapturePng(ClipboardFormat.Dib, rgb);
         Check(rgbPng is not null && images.CreateDibV5(rgbPng)[124..].SequenceEqual(new byte[] { 0, 0, 255, 255 }),
             "A legacy RGB DIB captures as an opaque image.");
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static void LegacyImageUpgrade()
+    {
+        // Two RGBA pixels with the chunks written by the old WPF encoder. The first fixture has
+        // zero alpha in both pixels; the second has partial alpha in the blue pixel.
+        const string noAlpha = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsQAAA7EAZUrDhsAAAAOSURBVHicY/jPAAL/GQAJ/wH/PvJCzAAAAABJRU5ErkJggg==";
+        const string partialAlpha = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsQAAA7EAZUrDhsAAAAOSURBVHicY/jPAAL/6wEKfgJ+GBjtQgAAAABJRU5ErkJggg==";
+        var localAppData = Path.Combine(Path.GetTempPath(), "VstavkaLegacyImages-" + Guid.NewGuid().ToString("N"));
+        var profile = new WindowsStoreProfile(localAppData);
+        var item = new ClipItem { Kind = ClipKind.Image, ImageBytes = Convert.FromBase64String(noAlpha) };
+        Check(ReferenceEquals(item.ImageBytes, profile.GetHistoryImageBytes(item)), "A new profile does not reinterpret alpha.");
+        Directory.CreateDirectory(profile.DataDirectory);
+        var marker = Path.Combine(profile.DataDirectory, WindowsStoreProfile.LegacyConsentFile);
+        try
+        {
+            File.WriteAllText(marker, "WPF consent");
+            var images = new WindowsClipboardImages();
+            byte[] opaque = [0, 0, 255, 255, 255, 0, 0, 255];
+            var preview = profile.GetHistoryImageBytes(item)!;
+            Check(images.CreateDibV5(preview)[124..].SequenceEqual(opaque), "The preview exposes the original red and blue pixels.");
+
+            var native = new ClipboardDouble();
+            using var clipboard = new WindowsClipboard(new MessageDouble(), native, images, new IconDouble(), () => new AppSettings(),
+                storeProfile: profile);
+            clipboard.Write(item, false);
+            Check(native.Data[ClipboardFormat.DibV5][124..].SequenceEqual(opaque) &&
+                native.Data[ClipboardFormat.Png].SequenceEqual(preview) && Convert.ToBase64String(item.ImageBytes!) == noAlpha,
+                "Both replay formats use the recovered pixels without changing the saved bytes.");
+
+            var history = new HistoryStore(profile.DataDirectory, protector: null);
+            history.Add(item);
+            history.Add(new ClipItem { Kind = ClipKind.Image, ImageBytes = Convert.FromBase64String(noAlpha), HasNativePng = true });
+            Check(history.Items.Single().HasNativePng, "A duplicate with explicit alpha updates the original item's provenance.");
+            Check(ReferenceEquals(item.ImageBytes, profile.GetHistoryImageBytes(item)), "An explicitly captured PNG retains its alpha.");
+            item.HasNativePng = false;
+            item.ImageBytes = Convert.FromBase64String(partialAlpha);
+            Check(ReferenceEquals(item.ImageBytes, profile.GetHistoryImageBytes(item)), "A partially transparent legacy image remains unchanged.");
+        }
+        finally
+        {
+            File.Delete(marker);
+            Directory.Delete(profile.DataDirectory);
+            Directory.Delete(localAppData);
+        }
     }
 
     private static void Run(string name, Action test)

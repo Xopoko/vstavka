@@ -257,6 +257,7 @@ public sealed class HistoryStore
             existing.CapturedAt = item.CapturedAt;
             existing.SourceApp = item.SourceApp;
             existing.IsPinned |= item.IsPinned;
+            existing.HasNativePng |= item.HasNativePng;
             ApplyRetentionToItems();
             return false;
         }

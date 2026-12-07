@@ -14,7 +14,7 @@ namespace Vstavka.Desktop;
 
 internal sealed class ClipCardView : UserControl
 {
-    private readonly HistoryStore _store;
+    private readonly DesktopHistory _history;
     private readonly Image _sourceImage = new() { Width = IconSize.Control, Height = IconSize.Control };
     private readonly SymbolIcon _sourceFallback = PanelVisuals.Glyph(Symbol.AppGeneric, IconSize.Control, "MutedBrush");
     private readonly Image _previewImage = new() { Stretch = Stretch.Uniform };
@@ -24,10 +24,10 @@ internal sealed class ClipCardView : UserControl
 
     public ClipItem Item { get; }
 
-    public ClipCardView(ClipItem item, HistoryStore store, Action togglePin)
+    public ClipCardView(ClipItem item, DesktopHistory history, Action togglePin)
     {
         Item = item;
-        _store = store;
+        _history = history;
 
         var typeIcon = item.Kind switch
         {
@@ -166,10 +166,10 @@ internal sealed class ClipCardView : UserControl
 
     private void LoadBitmaps()
     {
-        _sourceBitmap = Decode(_store.GetSourceIcon(Item.SourceApp), width: null);
+        _sourceBitmap = Decode(_history.Store.GetSourceIcon(Item.SourceApp), width: null);
         _sourceImage.Source = _sourceBitmap;
         _sourceFallback.IsVisible = _sourceBitmap is null;
-        if (Item.ImageBytes is { Length: > 0 } bytes && Item.Kind == ClipKind.Image)
+        if (Item.Kind == ClipKind.Image && _history.GetImageBytes(Item) is { Length: > 0 } bytes)
             _previewBitmap = Decode(bytes, width: 520);
         _previewImage.Source = _previewBitmap;
         _imageFallback.IsVisible = _previewBitmap is null;

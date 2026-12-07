@@ -23,7 +23,8 @@ internal sealed class WindowsClipboard(
     IWindowsSourceIcons icons,
     Func<AppSettings> settings,
     Func<int, Task>? captureDelay = null,
-    Action<int>? writeDelay = null) : IClipboardMonitor, IClipboardWriter
+    Action<int>? writeDelay = null,
+    WindowsStoreProfile? storeProfile = null) : IClipboardMonitor, IClipboardWriter
 {
     private const int CaptureAttempts = 5;
     private const int MaxTextBuffer = 4 * 1024 * 1024;
@@ -141,6 +142,7 @@ internal sealed class WindowsClipboard(
                         continue;
                     }
                     snapshot.Item.ImageBytes = png;
+                    snapshot.Item.HasNativePng = image.Format == ClipboardFormat.Png;
                 }
                 if (notice is not null)
                     PublishNotice(sequence, notice);
@@ -320,7 +322,7 @@ internal sealed class WindowsClipboard(
             case ClipKind.Image when plainText:
                 throw new InvalidOperationException("An image has no plain text to copy.");
             case ClipKind.Image:
-                if (item.ImageBytes is not { Length: > 0 and <= HistoryStore.MaxImageBytes } png)
+                if ((storeProfile?.GetHistoryImageBytes(item) ?? item.ImageBytes) is not { Length: > 0 and <= HistoryStore.MaxImageBytes } png)
                     throw new ArgumentException("The item has no supported image.", nameof(item));
                 data.Add(new ClipboardData(ClipboardFormat.DibV5, images.CreateDibV5(png)));
                 data.Add(new ClipboardData(ClipboardFormat.Png, png));
