@@ -22,7 +22,7 @@ public sealed class WindowsStoreProfile
     public byte[]? GetHistoryImageBytes(ClipItem item)
     {
         var png = item.ImageBytes;
-        return OperatingSystem.IsWindows() && item.Kind == ClipKind.Image && !item.HasNativePng &&
+        return OperatingSystem.IsWindows() && item.Kind == ClipKind.Image && !item.PreserveImageAlpha &&
             png is not null && HasLegacyConsent ? WindowsClipboardImages.RestoreLegacyWpfPng(png) : png;
     }
 

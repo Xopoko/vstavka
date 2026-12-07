@@ -13,7 +13,7 @@ public sealed class ClipItem
     public string Text { get; set; } = string.Empty;
     public byte[]? ImageBytes { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public bool HasNativePng { get; set; }
+    public bool PreserveImageAlpha { get; set; }
     public string[] Files { get; set; } = [];
     public string SourceApp { get; set; } = string.Empty;
     public DateTimeOffset CapturedAt { get; set; } = DateTimeOffset.UtcNow;

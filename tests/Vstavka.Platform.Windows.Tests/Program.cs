@@ -492,10 +492,10 @@ internal static class Program
 
             var history = new HistoryStore(profile.DataDirectory, protector: null);
             history.Add(item);
-            history.Add(new ClipItem { Kind = ClipKind.Image, ImageBytes = Convert.FromBase64String(noAlpha), HasNativePng = true });
-            Check(history.Items.Single().HasNativePng, "A duplicate with explicit alpha updates the original item's provenance.");
+            history.Add(new ClipItem { Kind = ClipKind.Image, ImageBytes = Convert.FromBase64String(noAlpha), PreserveImageAlpha = true });
+            Check(history.Items.Single().PreserveImageAlpha, "A duplicate with explicit alpha updates the original item's provenance.");
             Check(ReferenceEquals(item.ImageBytes, profile.GetHistoryImageBytes(item)), "An explicitly captured PNG retains its alpha.");
-            item.HasNativePng = false;
+            item.PreserveImageAlpha = false;
             item.ImageBytes = Convert.FromBase64String(partialAlpha);
             Check(ReferenceEquals(item.ImageBytes, profile.GetHistoryImageBytes(item)), "A partially transparent legacy image remains unchanged.");
         }

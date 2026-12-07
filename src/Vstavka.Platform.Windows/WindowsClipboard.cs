@@ -142,7 +142,8 @@ internal sealed class WindowsClipboard(
                         continue;
                     }
                     snapshot.Item.ImageBytes = png;
-                    snapshot.Item.HasNativePng = image.Format == ClipboardFormat.Png;
+                    snapshot.Item.PreserveImageAlpha = image.Format == ClipboardFormat.Png ||
+                        DibLayout.Parse(image.Bytes) is { HasBgraAlpha: true };
                 }
                 if (notice is not null)
                     PublishNotice(sequence, notice);
