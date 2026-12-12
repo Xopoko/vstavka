@@ -39,6 +39,7 @@ public sealed partial class App : Application
         var defaultSettings = new AppSettings();
         var platform = PlatformFactory.Create(args, () => history?.Store.Settings ?? defaultSettings);
         var storeProfile = (platform as WindowsPlatformServices)?.StoreProfile;
+        var windowsPreview = platform is WindowsPlatformServices && storeProfile is null;
         var background = args.Contains("--startup") || args.Contains("--background");
         var snapWayland = platform is LinuxPlatformServices { RequiresExplicitShortcut: true };
         var openRequest = snapWayland ? Path.Combine(platform.DataDirectory, ".open-request") : null;
@@ -47,6 +48,8 @@ public sealed partial class App : Application
             storeProfile.TryAcquireInstance(() => Dispatcher.UIThread.Post(() => activate?.Invoke()), !background);
         if (instance is null)
         {
+            if (windowsPreview && !background)
+                WindowsPreviewSignals.RequestOpen();
             if (!background && openRequest is not null)
                 RequestOpen(openRequest);
             platform.Dispose();
@@ -72,6 +75,21 @@ public sealed partial class App : Application
             else
                 windows.OpenPanel();
         };
+        var previewSignals = windowsPreview ? new WindowsPreviewSignals(
+            () => Dispatcher.UIThread.Post(() =>
+            {
+                if (windows.Settings is { } settingsWindow)
+                    settingsWindow.Activate();
+                else if (windows.Onboarding is { } guide)
+                    guide.Activate();
+                else
+                    activate();
+            }),
+            () => Dispatcher.UIThread.Post(() =>
+            {
+                if (windows.CanRestart)
+                    desktop.Shutdown();
+            })) : null;
 
         var open = new NativeMenuItem(Strings.Get("TrayOpen"));
         var pause = new NativeMenuItem(Strings.Get("Pause"));
@@ -117,6 +135,7 @@ public sealed partial class App : Application
         }
         desktop.Exit += (_, _) =>
         {
+            previewSignals?.Dispose();
             snapSessionPoll?.Stop();
             try
             {
@@ -134,7 +153,7 @@ public sealed partial class App : Application
         if ((history.ClipboardConsentRequired || !history.Store.Settings.OnboardingCompleted) &&
             (!PlatformFactory.IsDemo(args) || args.Contains("--onboarding")))
             Dispatcher.UIThread.Post(windows.OpenOnboarding);
-        else if (!background && (storeProfile is not null || snapWayland))
+        else if (!background && (platform is WindowsPlatformServices || snapWayland))
             Dispatcher.UIThread.Post(windows.OpenPanel);
     }
 

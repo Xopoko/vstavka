@@ -16,6 +16,8 @@ internal static class Program
         if (OperatingSystem.IsWindows())
             Run("Copy and paste sounds contain distinct, volume-scaled PCM", Waveforms);
         Run("Preview startup registration and failure", StartupRegistration);
+        if (OperatingSystem.IsWindows())
+            Run("Preview relaunch and update signals are separate", PreviewSignals);
         Run("Store profile preserves legacy history and separates first-run consent", StoreUpgrade);
         if (OperatingSystem.IsWindows())
             Run("Legacy WPF image previews and paste recover missing alpha", LegacyImageUpgrade);
@@ -292,6 +294,21 @@ internal static class Program
 
         hotkey.Dispose();
         Check(messages.Hotkeys.Count == 0, "Disposal unregisters the active shortcut.");
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static void PreviewSignals()
+    {
+        var name = $@"Local\Vstavka.Test.{Guid.NewGuid():N}";
+        using var opened = new AutoResetEvent(false);
+        using var updating = new AutoResetEvent(false);
+        Check(!WindowsPreviewSignals.RequestOpen(name), "There is no listener before launch.");
+        using var owner = new WindowsPreviewSignals(name, () => opened.Set(), () => updating.Set());
+        Check(WindowsPreviewSignals.RequestOpen(name) && opened.WaitOne(3000) && !updating.WaitOne(0),
+            "A shortcut launch requests the panel only.");
+        using var request = EventWaitHandle.OpenExisting(name + ".PrepareUpdate");
+        request.Set();
+        Check(updating.WaitOne(3000) && !opened.WaitOne(0), "An update request does not foreground the panel.");
     }
 
     private static void StartupRegistration()

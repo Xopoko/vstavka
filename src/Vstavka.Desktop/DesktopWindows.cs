@@ -18,6 +18,7 @@ internal sealed class DesktopWindows
     public PanelWindow Panel { get; private set; }
     public OnboardingWindow? Onboarding { get; private set; }
     public SettingsWindow? Settings { get; private set; }
+    internal bool CanRestart => !Panel.IsVisible && !Panel.IsPasting && Onboarding is null && Settings is null && _history.CanRestart;
 
     public DesktopWindows(IPlatformServices platform, DesktopHistory history, Action<string, PanelWindow>? feedback = null,
         bool? animate = null, bool positionPanel = true)

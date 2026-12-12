@@ -540,6 +540,38 @@ Run("Toolbar actions and the Settings save and clear flows", () =>
     }
 });
 
+Run("Preview updates wait for an idle app with saved history", () =>
+{
+    var directory = Directory.CreateTempSubdirectory("Vstavka.Update.");
+    using var demo = new SetupDemo("Windows")
+    {
+        DataDirectory = directory.FullName, HistoryProtector = new AesGcmHistoryProtector(new TestKeyStore())
+    };
+    var history = CreateHistory(demo, seed: true);
+    var windows = new DesktopWindows(demo, history, animate: false, positionPanel: false);
+    try
+    {
+        windows.OpenPanel();
+        Check(!windows.CanRestart, "An open panel prevents a restart.");
+        windows.Panel.Dismiss();
+        windows.OpenSettings();
+        Check(!windows.CanRestart, "An open settings window prevents a restart.");
+        windows.Settings!.Close();
+        history.TogglePause();
+        Check(!windows.CanRestart, "A restart would silently resume capture during a pause.");
+        history.TogglePause();
+        history.HistoryChanged();
+        Check(!windows.CanRestart, "A pending save prevents a restart.");
+        PumpUntil(() => windows.CanRestart, "A successful save allows an idle restart.");
+    }
+    finally
+    {
+        history.Stop();
+        windows.Panel.Close();
+        directory.Delete(recursive: true);
+    }
+});
+
 Run("Clear history waits for persistence and reports a failed write", () =>
 {
     var directory = Directory.CreateTempSubdirectory("Vstavka.ClearTests.");
@@ -559,6 +591,7 @@ Run("Clear history waits for persistence and reports a failed write", () =>
         Click(settings, clear);
         Click(settings, Find<Button>(settings, "ConfirmClear"));
         PumpUntil(() => HasLabel(settings, "SaveFailed"), "A failed write is visible in Settings.");
+        Check(!history.CanRestart, "The app cannot restart with an unsaved change.");
         Check(!HasLabel(settings, "HistoryCleared"), "Settings has not confirmed deletion.");
 
         keys.Unavailable = false;

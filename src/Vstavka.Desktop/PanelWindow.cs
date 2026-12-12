@@ -67,6 +67,7 @@ internal sealed partial class PanelWindow : Window
     private bool ClipboardOnly => _platform is MacPlatformServices { IsAppStoreBuild: true };
     private bool Animated => _animate ?? DesktopMotion.Enabled;
     public bool IsOpen => IsVisible && !_dismissing;
+    internal bool IsPasting => _pasting;
     public event Action<string>? Feedback;
     public event Action? SettingsRequested;
     public Func<OnboardingWindow?>? PracticeTarget { get; set; }

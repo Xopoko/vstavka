@@ -23,6 +23,8 @@ internal sealed class DesktopHistory
 
     public HistoryStore Store { get; }
     public bool Paused { get; private set; }
+    internal bool CanRestart => !Paused && Warning is null && Store.IsPersistent && !Store.SavingBlocked &&
+        !_saveTimer.IsEnabled && _pendingSave.IsCompletedSuccessfully && _pendingSave.Result;
     public string? Warning { get; private set; }
     public PlatformNotice? CaptureNotice { get; private set; }
     public bool ShortcutRegistrationFailed { get; private set; }
