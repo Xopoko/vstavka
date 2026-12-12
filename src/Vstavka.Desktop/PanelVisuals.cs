@@ -68,18 +68,23 @@ internal static class PanelVisuals
         if (hint.Length != 2)
             return Label(hint[0], TextSize.Caption, "MutedBrush");
 
+        return KeyHint(hint[0], actionKey is null ? hint[1] : Strings.Get(actionKey));
+    }
+
+    public static Control KeyHint(string key, string action)
+    {
         var keycap = new Border
         {
             BorderThickness = new Thickness(Stroke.Hairline), CornerRadius = Radius.Small,
             Padding = new Thickness(Space.Xs, Space.Xxs), FlowDirection = FlowDirection.LeftToRight,
-            Child = Label(hint[0], TextSize.Caption)
+            Child = Label(key, TextSize.Caption)
         };
         keycap.Bind(Border.BackgroundProperty, keycap.GetResourceObservable("SurfaceBrush"));
         keycap.Bind(Border.BorderBrushProperty, keycap.GetResourceObservable("LineBrush"));
         return new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = Space.S, VerticalAlignment = VerticalAlignment.Center,
-            Children = { keycap, Label(actionKey is null ? hint[1] : Strings.Get(actionKey), TextSize.Caption, "MutedBrush") }
+            Children = { keycap, Label(action, TextSize.Caption, "MutedBrush") }
         };
     }
 

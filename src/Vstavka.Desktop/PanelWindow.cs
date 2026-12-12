@@ -32,6 +32,7 @@ internal sealed partial class PanelWindow : Window
     private readonly DesktopHistory _history;
     private readonly bool? _animate;
     private readonly Border _drawer;
+    private readonly Grid _browser;
     private readonly StackPanel _chips = new() { Orientation = Orientation.Horizontal, Spacing = Space.Xs };
     private readonly List<(Button Button, ClipKind? Kind, bool Pinned, string? Collection)> _filters = [];
     private readonly ScrollViewer _chipScroller;
@@ -39,6 +40,7 @@ internal sealed partial class PanelWindow : Window
     private readonly Button _previous;
     private readonly Button _next;
     private readonly TextBox _search;
+    private ClipSearch _query = new(null);
     private readonly ListBox _cards;
     private readonly StackPanel _empty;
     private readonly TextBlock _count;
@@ -121,7 +123,23 @@ internal sealed partial class PanelWindow : Window
             }
         };
         AutomationProperties.SetName(_search, Strings.Get("Search"));
-        _search.TextChanged += (_, _) => ApplyFilter();
+        var clearSearch = PanelVisuals.IconButton(Symbol.Dismiss, Strings.Get("ClearSearch"), () =>
+        {
+            _search.Clear();
+            _search.Focus(NavigationMethod.Directional);
+        });
+        clearSearch.Name = "ClearSearch";
+        clearSearch.IsVisible = false;
+        clearSearch.Width = clearSearch.Height = clearSearch.MinHeight = ControlSize.Compact;
+        _search.InnerRightContent = clearSearch;
+        _search.TextChanging += (_, _) =>
+        {
+            clearSearch.IsVisible = !string.IsNullOrEmpty(_search.Text);
+            _query = new ClipSearch(_search.Text);
+            ApplyFilter(resetScroll: true);
+            foreach (var card in RealizedCards())
+                card.UpdateSearch(_query);
+        };
         _pause = PanelVisuals.IconButton(Symbol.Pause, Strings.Get("Pause"), history.TogglePause);
         var actions = new StackPanel
         {
@@ -152,6 +170,24 @@ internal sealed partial class PanelWindow : Window
         ScrollViewer.SetVerticalScrollBarVisibility(_cards, ScrollBarVisibility.Disabled);
         // A recycled card would carry its slide over to another item.
         _cards.ContainerClearing += (_, _) => _reflow?.Cancel();
+        _cards.AddHandler(TextInputEvent, (_, e) =>
+        {
+            if (string.IsNullOrWhiteSpace(e.Text) || _openMenu?.IsOpen == true)
+                return;
+            _search.Focus(NavigationMethod.Directional);
+            _search.CaretIndex = _search.Text?.Length ?? 0;
+            _search.SelectedText = e.Text;
+            e.Handled = true;
+        }, RoutingStrategies.Tunnel);
+        _cards.AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (e.KeyModifiers == CommandKey && e.GetCurrentPoint(_cards).Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed &&
+                CardAt(e.Source) is { Kind: not ClipKind.Image } item)
+            {
+                ToggleCombination(item);
+                e.Handled = true;
+            }
+        }, RoutingStrategies.Tunnel);
         _cards.AddHandler(PointerWheelChangedEvent, (_, e) =>
         {
             if (_cards.Scroll is ScrollViewer viewer)
@@ -169,9 +205,8 @@ internal sealed partial class PanelWindow : Window
         };
         _cards.DoubleTapped += (_, e) =>
         {
-            if (e.Source is Visual source && source.FindAncestorOfType<Button>(includeSelf: true) is null &&
-                source.FindAncestorOfType<ClipCardView>(includeSelf: true) is { } card)
-                _ = PasteAsync(card.Item, plain: false);
+            if (e.KeyModifiers == KeyModifiers.None && CardAt(e.Source) is { } item)
+                _ = PasteAsync(item, plain: false);
         };
         _empty = new StackPanel
         {
@@ -186,7 +221,12 @@ internal sealed partial class PanelWindow : Window
         _hints = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = Space.Xl, VerticalAlignment = VerticalAlignment.Center,
-            Children = { PanelVisuals.Hint("ChooseHint"), PanelVisuals.Hint("PasteHint", ClipboardOnly ? "Copy" : null) }
+            Children =
+            {
+                PanelVisuals.Hint("ChooseHint"),
+                PanelVisuals.KeyHint(Strings.Get("SpaceKey"), Strings.Get("Preview")),
+                PanelVisuals.Hint("PasteHint", ClipboardOnly ? "Copy" : null)
+            }
         };
         _status = new Grid { ColumnDefinitions = new("Auto,*,Auto"), ColumnSpacing = Space.S };
         var footer = new Grid
@@ -196,13 +236,15 @@ internal sealed partial class PanelWindow : Window
         };
         AddColumn(footer, _count, 0);
         AddColumn(footer, _hints, 1);
+        AddColumn(footer, CreateCombineBar(), 1);
         AddColumn(footer, _status, 2);
         Grid.SetRow(footer, 2);
 
+        _browser = new Grid { RowDefinitions = new("62,*,35"), Children = { toolbar, middle, footer } };
         _drawer = new Border
         {
             CornerRadius = Radius.Panel, BorderThickness = new Thickness(Stroke.Hairline), Margin = new Thickness(Space.Xs),
-            Child = new Grid { RowDefinitions = new("62,*,35"), Children = { toolbar, middle, footer } }
+            Child = new Grid { Children = { _browser, _preview } }
         };
         _drawer.Bind(Border.BackgroundProperty, _drawer.GetResourceObservable("WindowBrush"));
         _drawer.Bind(Border.BorderBrushProperty, _drawer.GetResourceObservable("LineBrush"));
@@ -217,7 +259,7 @@ internal sealed partial class PanelWindow : Window
         SizeChanged += (_, e) =>
         {
             _searchColumn.Width = new GridLength(Math.Clamp(e.NewSize.Width * .23, 128, 248));
-            _hints.IsVisible = e.NewSize.Width >= 890;
+            _hints.IsVisible = e.NewSize.Width >= 890 && _combination.Count == 0;
         };
 
         _history.Changed += OnHistoryChanged;
@@ -239,7 +281,16 @@ internal sealed partial class PanelWindow : Window
                 Dismiss();
         };
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, (_, e) =>
+        {
+            if (e.Key == Key.Enter)
+                _reviewKeyHeld = false;
+        }, RoutingStrategies.Tunnel);
     }
+
+    private static ClipItem? CardAt(object? source) =>
+        source is Visual visual && visual.FindAncestorOfType<Button>(includeSelf: true) is null
+            ? visual.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.Content as ClipItem : null;
 
     public void Open(bool positionOnScreen = true, ClipItem? practiceItem = null)
     {
@@ -252,6 +303,8 @@ internal sealed partial class PanelWindow : Window
         }
 
         StopMotion();
+        if (_dismissing)
+            EndSelection();
         _dismissing = false;
         _platform.Paste.CaptureTarget();
         if (positionOnScreen)
@@ -332,6 +385,7 @@ internal sealed partial class PanelWindow : Window
         }
 
         Hide();
+        EndSelection();
         NotifyHidden();
         _dismissing = false;
     }
@@ -385,7 +439,10 @@ internal sealed partial class PanelWindow : Window
     {
         _dirty = true;
         if (IsOpen)
+        {
+            ReconcileSelection();
             Refresh();
+        }
     }
 
     private void Refresh()
@@ -475,7 +532,7 @@ internal sealed partial class PanelWindow : Window
             _visible = matches;
             _cards.ItemsSource = matches;
         }
-        var index = matches.ToList().FindIndex(item => item.Id == previous);
+        var index = resetScroll ? 0 : matches.ToList().FindIndex(item => item.Id == previous);
         // When the selected card leaves the row, the one that takes its place is selected.
         if (index < 0)
             index = rebuild ? Math.Clamp(slot, 0, Math.Max(0, matches.Count - 1)) : 0;
@@ -673,12 +730,16 @@ internal sealed partial class PanelWindow : Window
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (_openMenu?.IsOpen == true || HandleCollectionDialogKey(e))
+        if (_dismissing)
+        {
+            e.Handled = true;
+            return;
+        }
+        if (_openMenu?.IsOpen == true || HandleCollectionDialogKey(e) || HandlePreviewKey(e))
             return;
 
         var plain = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-        // Command on macOS, Ctrl elsewhere, for search (F) and quick paste (1–9).
-        var command = e.KeyModifiers.HasFlag(OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control);
+        var command = e.KeyModifiers.HasFlag(CommandKey);
         var searchFocused = _search.IsKeyboardFocusWithin;
         var selected = _cards.SelectedItem as ClipItem;
         var focused = FocusManager?.GetFocusedElement();
@@ -687,6 +748,14 @@ internal sealed partial class PanelWindow : Window
 
         switch (e.Key)
         {
+            case Key.Escape when !string.IsNullOrEmpty(_search.Text):
+                _search.Clear();
+                SelectCard(0);
+                break;
+            case Key.Escape when _combination.Count > 0:
+                ClearCombination();
+                SelectCard(_cards.SelectedIndex);
+                break;
             case Key.Escape:
                 Dismiss();
                 break;
@@ -696,6 +765,21 @@ internal sealed partial class PanelWindow : Window
                 break;
             case Key.Down when searchFocused:
                 SelectCard(_cards.SelectedIndex);
+                break;
+            case Key.Up when _cards.IsKeyboardFocusWithin:
+                _search.Focus(NavigationMethod.Directional);
+                break;
+            case Key.Space when _cards.IsKeyboardFocusWithin && focused is not Button && selected is not null:
+                if (e.KeyModifiers == KeyModifiers.None)
+                    ShowPreview([selected]);
+                else if (e.KeyModifiers == KeyModifiers.Shift && selected.Kind != ClipKind.Image)
+                    ToggleCombination(selected);
+                else
+                    return;
+                break;
+            case Key.Enter when e.KeyModifiers == CommandKey && _combination.Count > 0:
+                ShowPreview(_combination.ToArray());
+                _reviewKeyHeld = _preview.IsVisible;
                 break;
             case Key.Left or Key.Right when !searchFocused && !_categories.IsKeyboardFocusWithin:
                 var step = (e.Key == Key.Right ? 1 : -1) * (FlowDirection == FlowDirection.RightToLeft ? -1 : 1);
@@ -718,10 +802,14 @@ internal sealed partial class PanelWindow : Window
 
     private ClipCardView CreateCard(ClipItem item)
     {
-        var card = new ClipCardView(item, _history, () => TogglePin(item));
+        var card = new ClipCardView(item, _history, _query, () => TogglePin(item),
+            () => ShowPreview([item]), () => ToggleCombination(item));
+        if (_combination.Count > 0)
+            card.ShowOrder(_combination.IndexOf(item) + 1, combining: true);
         var menu = new ContextMenu { FlowDirection = FlowDirection };
         menu.Items.Add(Option(ClipboardOnly ? "Copy" : "Paste", () => _ = PasteAsync(item, false), new KeyGesture(Key.Enter)));
-        menu.Items.Add(Option(ClipboardOnly ? "CopyPlain" : "PastePlain", () => _ = PasteAsync(item, true), new KeyGesture(Key.Enter, KeyModifiers.Shift)));
+        if (item.Kind != ClipKind.Image)
+            menu.Items.Add(Option(ClipboardOnly ? "CopyPlain" : "PastePlain", () => _ = PasteAsync(item, true), new KeyGesture(Key.Enter, KeyModifiers.Shift)));
         if (!ClipboardOnly)
             menu.Items.Add(Option("Copy", () =>
             {
@@ -732,6 +820,13 @@ internal sealed partial class PanelWindow : Window
                 }
             }));
         menu.Items.Add(new Separator());
+        menu.Items.Add(Option("Preview", () => AfterMenu(() => ShowPreview([item])), new KeyGesture(Key.Space)));
+        if (item.Kind != ClipKind.Image)
+        {
+            var combine = Option("AddToCombination", () => AfterMenu(() => ToggleCombination(item)), new KeyGesture(Key.Space, KeyModifiers.Shift));
+            menu.Opened += (_, _) => combine.Header = Strings.Get(_combination.Contains(item) ? "RemoveFromCombination" : "AddToCombination");
+            menu.Items.Add(combine);
+        }
         menu.Items.Add(Option(item.IsPinned ? "Unpin" : "Pin", () => TogglePin(item)));
         AddCardCollectionOptions(menu, item, card);
         menu.Items.Add(Option("Delete", () => Delete(item), new KeyGesture(Key.Delete)));

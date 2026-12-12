@@ -427,6 +427,18 @@ try
         Check(store.Search("привет").Count == 0, "Removal is reflected immediately.");
     });
 
+    Run("Search excerpts reveal deep matches and keep Unicode intact", () =>
+    {
+        var query = new ClipSearch("notes ри РИГА");
+        var longText = new string('x', 4000) + "\n\n\n\n\nгород Рига — Notes";
+        Check(query.Find(longText) == (4011, 4), "The first match wins and the longest term wins a tie.");
+        Check(query.Excerpt(longText) == "…город Рига — Notes", "The matching line is visible.");
+        var edge = "🙂" + new string('a', 23) + "Рига";
+        Check(query.Excerpt(edge) == edge, "The left cut keeps a whole surrogate pair.");
+        Check(query.Excerpt(new string('a', 499) + "🙂") == new string('a', 499) + "…",
+            "The right cut cannot leave a lone high surrogate on a source-only hit.");
+    });
+
     Run("Encrypted save/load roundtrip and atomic replacement", () =>
     {
         var directory = Path.Combine(testRoot, "encrypted");

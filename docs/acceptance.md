@@ -14,9 +14,16 @@ GNOME Wayland or X11 session.
    pinning, arrow navigation, the numbered shortcuts, **Delete** (**⌫** on
    macOS), **Esc** and the tray or menu bar icon. Copy from multiple apps and
    check the source icons, including the fallback when an icon is unavailable.
+   Type a word from the end of a long note. Check the highlighted excerpt
+   and open the note with **↓** then **Space**. Verify the match is in view.
+   Preview an image at **100%**, scroll it and return to fit.
 3. **Clipboard.** Use **Enter** and double-click to select text, an image and
    files. Try an editor, browser and terminal. Check **Shift+Enter** for file
    paths. Move a copied file and check the message when selecting its card.
+   Use **Shift+Space** to select a link, a file card and text from a collection.
+   Review with **Ctrl+Enter** (**⌘Enter** on macOS), edit, then press again.
+   Check the order, full paths and line breaks in the destination. Reopen
+   the panel and verify the originals remain unchanged and no picks remain.
 4. **Collections.** Create a collection with **+**, rename it and change its
    color. Move a card between collections and back to history. Collection
    items should stay out of the history filters. Press **Enter** in the name

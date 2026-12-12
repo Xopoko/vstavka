@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -21,10 +22,16 @@ internal sealed class ClipCardView : UserControl
     private readonly TextBlock _imageFallback = PanelVisuals.Label(Strings.Get("ImagePreview"), TextSize.Caption, "MutedBrush");
     private Bitmap? _sourceBitmap;
     private Bitmap? _previewBitmap;
+    private readonly TextBlock _type;
+    private readonly TextBlock _source;
+    private readonly Border _body = new();
+    private readonly Button? _combine;
+    private ClipSearch? _search;
 
     public ClipItem Item { get; }
 
-    public ClipCardView(ClipItem item, DesktopHistory history, Action togglePin)
+    public ClipCardView(ClipItem item, DesktopHistory history, ClipSearch search,
+        Action togglePin, Action preview, Action toggleCombine)
     {
         Item = item;
         _history = history;
@@ -37,43 +44,107 @@ internal sealed class ClipCardView : UserControl
             ClipKind.Files => Symbol.Folder,
             _ => Symbol.TextAlignLeft
         };
-        var typeLabel = PanelVisuals.Label(item.TypeLabel, TextSize.Caption, "MutedBrush");
-        typeLabel.FontWeight = FontWeight.SemiBold;
+        _type = PanelVisuals.Label("", TextSize.Caption, "MutedBrush");
+        _type.FontWeight = FontWeight.SemiBold;
+        _source = PanelVisuals.Label("", TextSize.Caption, "MutedBrush");
+        var inspect = PanelVisuals.IconButton(Symbol.Eye, Strings.Get("Preview"), preview);
+        inspect.Classes.Add("card-action");
+        inspect.Name = "PreviewClip";
+        var actions = SetupVisuals.Horizontal(0, inspect);
+        if (item.Kind != ClipKind.Image)
+        {
+            _combine = PanelVisuals.IconButton(Symbol.AddCircle, Strings.Get("AddToCombination"), toggleCombine);
+            _combine.Name = "CombineClip";
+            _combine.Classes.Add("card-action");
+            actions.Children.Add(_combine);
+        }
         var pinLabel = Strings.Get(item.IsPinned ? "Unpin" : "Pin");
         var pin = PanelVisuals.IconButton(Symbol.Pin, pinLabel, togglePin);
         pin.Content = PanelVisuals.Glyph(Symbol.Pin, IconSize.Control, item.IsPinned ? "AccentBrush" : null, item.IsPinned);
-        pin.HorizontalAlignment = HorizontalAlignment.Right;
+        actions.Children.Add(pin);
 
-        var header = new Grid { ColumnDefinitions = new("20,*,36"), Margin = new Thickness(Space.L, 0, Space.Xs, 0) };
+        var header = new Grid { ColumnDefinitions = new("20,*,Auto"), Margin = new Thickness(Space.L, 0, Space.Xs, 0) };
         var glyph = PanelVisuals.Glyph(typeIcon, IconSize.Inline, item.Kind + "TypeBrush");
         glyph.HorizontalAlignment = HorizontalAlignment.Left;
         header.Children.Add(glyph);
-        AddColumn(header, typeLabel, 1);
-        AddColumn(header, pin, 2);
+        AddColumn(header, _type, 1);
+        AddColumn(header, actions, 2);
 
-        var body = CreateBody();
-        Grid.SetRow(body, 1);
+        UpdateSearch(search);
+        Grid.SetRow(_body, 1);
         var footer = CreateFooter();
         Grid.SetRow(footer, 2);
-        Content = new Grid { RowDefinitions = new("39,*,35"), Children = { header, body, footer } };
+        Content = new Grid { RowDefinitions = new("39,*,35"), Children = { header, _body, footer } };
         AutomationProperties.SetName(this, item.Title);
         AttachedToVisualTree += (_, _) => LoadBitmaps();
         DetachedFromVisualTree += (_, _) => ReleaseBitmaps();
     }
 
-    private Control CreateBody()
+    public void ShowOrder(int order, bool combining)
+    {
+        if (_combine is null)
+            return;
+        _combine.Classes.Set("combining", combining);
+        _combine.Classes.Set("chosen", order > 0);
+        _combine.Content = order > 0 ? order.ToString(Strings.Culture) : PanelVisuals.Glyph(Symbol.AddCircle, IconSize.Control);
+        PanelVisuals.NameButton(_combine, Strings.Get(order > 0 ? "RemoveFromCombination" : "AddToCombination"));
+    }
+
+    public void UpdateSearch(ClipSearch search)
+    {
+        if (_search == search)
+            return;
+        _search = search;
+        Highlight(_type, Item.TypeLabel, search);
+        Highlight(_source, string.IsNullOrWhiteSpace(Item.SourceApp) ? Strings.Get("Clipboard") : Item.SourceApp, search);
+        if (Item.Kind != ClipKind.Image || _body.Child is null)
+            _body.Child = CreateBody(search);
+    }
+
+    private static void Highlight(TextBlock label, string text, ClipSearch search)
+    {
+        label.Inlines!.Clear();
+        var (index, length) = search.Find(text);
+        if (index < 0)
+        {
+            label.Text = text;
+            return;
+        }
+
+        label.Text = null;
+        var offset = 0;
+        // Bound the number of runs for repetitive text and single-letter searches.
+        for (var i = 0; index >= 0 && i < 32; i++)
+        {
+            if (index > 0)
+                label.Inlines.Add(text.Substring(offset, index));
+            offset += index;
+            var match = new Run(text.Substring(offset, length)) { FontWeight = FontWeight.SemiBold };
+            match.Bind(TextElement.BackgroundProperty, label.GetResourceObservable("SelectionBrush"));
+            match.Bind(TextElement.ForegroundProperty, label.GetResourceObservable("AccentBrush"));
+            label.Inlines.Add(match);
+            offset += length;
+            (index, length) = search.Find(text.AsSpan(offset));
+        }
+        if (offset < text.Length)
+            label.Inlines.Add(text[offset..]);
+    }
+
+    private Control CreateBody(ClipSearch search)
     {
         var margin = new Thickness(Space.L, Space.M);
+        string Preview() => search.IsEmpty ? Item.Preview : search.Excerpt(Item.Text);
         switch (Item.Kind)
         {
             case ClipKind.Link:
                 var title = PanelVisuals.Label(Item.Title, TextSize.Subtitle);
                 title.FontWeight = FontWeight.SemiBold;
                 title.FlowDirection = FlowDirection.LeftToRight;
+                Highlight(title, Item.Title, search);
                 return new StackPanel
                 {
                     Margin = margin, Spacing = Space.M, ClipToBounds = true,
-                    Children = { title, PreviewText(Item.Preview, 4, FlowDirection.LeftToRight, "MutedBrush") }
+                    Children = { title, PreviewText(Preview(), 4, FlowDirection.LeftToRight, "MutedBrush", search) }
                 };
             case ClipKind.Image:
                 _imageFallback.HorizontalAlignment = HorizontalAlignment.Center;
@@ -94,6 +165,7 @@ internal sealed class ClipCardView : UserControl
                     swatch.Bind(Border.BackgroundProperty, swatch.GetResourceObservable("MediaBrush"));
                 swatch.Bind(Border.BorderBrushProperty, swatch.GetResourceObservable("LineBrush"));
                 var value = PanelVisuals.Label(hex);
+                Highlight(value, hex, search);
                 value.FontFamily = FontFamily.Parse("Cascadia Mono, Menlo, DejaVu Sans Mono, monospace");
                 value.FlowDirection = FlowDirection.LeftToRight;
                 // The value lines up with the text of the other cards, not with the swatch above it.
@@ -105,15 +177,22 @@ internal sealed class ClipCardView : UserControl
                 };
             case ClipKind.Files:
                 var names = new StackPanel { Margin = margin, Spacing = Space.Xs, ClipToBounds = true };
-                foreach (var path in Item.Files.Take(5))
+                var hits = search.IsEmpty ? [] : Item.Files.Where(path => search.Find(path).Index >= 0).Take(5).ToArray();
+                // Matching paths lead, but keep the other files visible: pasting still uses the entire list.
+                var paths = hits.Length == 0 ? Item.Files : hits.Concat(Item.Files.Where(path => !hits.Contains(path)));
+                foreach (var path in paths.Take(5))
                 {
                     var row = new Grid { ColumnDefinitions = new("20,*") };
                     var fileGlyph = PanelVisuals.Glyph(Symbol.Document, IconSize.Inline, "MutedBrush");
                     fileGlyph.HorizontalAlignment = HorizontalAlignment.Left;
                     row.Children.Add(fileGlyph);
                     var name = path.TrimEnd('/', '\\').Split(['/', '\\']).LastOrDefault();
-                    var label = PanelVisuals.Label(string.IsNullOrEmpty(name) ? path : name);
-                    label.FlowDirection = Direction(label.Text ?? "");
+                    var display = string.IsNullOrEmpty(name) ? path : name;
+                    if (hits.Contains(path))
+                        display = search.Excerpt(search.Find(display).Index >= 0 ? display : path, context: 8);
+                    var label = PanelVisuals.Label(display);
+                    Highlight(label, display, search);
+                    label.FlowDirection = Direction(display);
                     AddColumn(row, label, 1);
                     names.Children.Add(row);
                 }
@@ -122,7 +201,8 @@ internal sealed class ClipCardView : UserControl
                     names.Children.Add(PanelVisuals.Label(Strings.Format("FilesCount", Item.Files.Length), TextSize.Caption, "MutedBrush"));
                 return names;
             default:
-                var text = PreviewText(Item.Preview, 5, Direction(Item.Preview), "InkBrush");
+                var excerpt = Preview();
+                var text = PreviewText(excerpt, 5, Direction(excerpt), "InkBrush", search);
                 text.Margin = margin;
                 return text;
         }
@@ -130,12 +210,11 @@ internal sealed class ClipCardView : UserControl
 
     private Border CreateFooter()
     {
-        var source = string.IsNullOrWhiteSpace(Item.SourceApp) ? Strings.Get("Clipboard") : Item.SourceApp;
         var captured = Item.CapturedAt.ToLocalTime();
         var time = captured.Date == DateTime.Today ? captured.ToString("t", Strings.Culture) : captured.ToString("d", Strings.Culture);
         var details = new Grid { ColumnDefinitions = new("16,6,*,8,Auto") };
         details.Children.Add(new Grid { VerticalAlignment = VerticalAlignment.Center, Children = { _sourceFallback, _sourceImage } });
-        AddColumn(details, PanelVisuals.Label(source, TextSize.Caption, "MutedBrush"), 2);
+        AddColumn(details, _source, 2);
         AddColumn(details, PanelVisuals.Label(time, TextSize.Caption, "MutedBrush"), 4);
         var footer = new Border
         {
@@ -147,7 +226,7 @@ internal sealed class ClipCardView : UserControl
         return footer;
     }
 
-    private static TextBlock PreviewText(string text, int maxLines, FlowDirection direction, string brush)
+    private static TextBlock PreviewText(string text, int maxLines, FlowDirection direction, string brush, ClipSearch search)
     {
         var label = PanelVisuals.Label(text, TextSize.Body, brush);
         label.VerticalAlignment = VerticalAlignment.Top;
@@ -155,6 +234,7 @@ internal sealed class ClipCardView : UserControl
         label.LineHeight = TextSize.LineHeight(TextSize.Body);
         label.MaxLines = maxLines;
         label.FlowDirection = direction;
+        Highlight(label, text, search);
         return label;
     }
 
@@ -166,11 +246,11 @@ internal sealed class ClipCardView : UserControl
 
     private void LoadBitmaps()
     {
-        _sourceBitmap = Decode(_history.Store.GetSourceIcon(Item.SourceApp), width: null);
+        _sourceBitmap = Decode(_history.Store.GetSourceIcon(Item.SourceApp));
         _sourceImage.Source = _sourceBitmap;
         _sourceFallback.IsVisible = _sourceBitmap is null;
         if (Item.Kind == ClipKind.Image && _history.GetImageBytes(Item) is { Length: > 0 } bytes)
-            _previewBitmap = Decode(bytes, width: 520);
+            _previewBitmap = Decode(bytes, maxEdge: 520);
         _previewImage.Source = _previewBitmap;
         _imageFallback.IsVisible = _previewBitmap is null;
     }
@@ -183,14 +263,21 @@ internal sealed class ClipCardView : UserControl
         _sourceBitmap = _previewBitmap = null;
     }
 
-    private static Bitmap? Decode(ReadOnlyMemory<byte> png, int? width)
+    internal static Bitmap? Decode(ReadOnlyMemory<byte> png, int? maxEdge = null)
     {
         if (png.IsEmpty)
             return null;
         try
         {
             using var stream = new MemoryStream(png.ToArray(), writable: false);
-            return width is int pixels ? Bitmap.DecodeToWidth(stream, pixels) : new Bitmap(stream);
+            if (maxEdge is int pixels && ClipboardImageLimits.TryReadPngSize(png.Span, out var w, out var h))
+            {
+                if (!ClipboardImageLimits.FitsPixelLimit(w, h))
+                    return null;
+                if (Math.Max(w, h) > pixels)
+                    return w >= h ? Bitmap.DecodeToWidth(stream, pixels) : Bitmap.DecodeToHeight(stream, pixels);
+            }
+            return new Bitmap(stream);
         }
         catch (Exception error) when (error is ArgumentException or IOException or InvalidOperationException or NotSupportedException)
         {
@@ -198,7 +285,7 @@ internal sealed class ClipCardView : UserControl
         }
     }
 
-    private static FlowDirection Direction(string text)
+    internal static FlowDirection Direction(string text)
     {
         foreach (var rune in text.EnumerateRunes())
         {
