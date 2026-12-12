@@ -68,8 +68,57 @@ Run("Category filters, search and empty results", () =>
         search.Text = "no matching content";
         Flush(panel);
         Check(cards.Items.Count == 0 && HasLabel(panel, "NoResults"), "Empty search displays its own message.");
+        panel.Dismiss();
+        Flush(panel);
+        Check(!panel.IsVisible && string.IsNullOrEmpty(search.Text), "Dismissing the panel ends the search.");
+        panel.Open(positionOnScreen: false);
+        Flush(panel);
+        Check(Find<Button>(panel, "AllChip").Classes.Contains("active") && !Find<Button>(panel, "ClearSearch").IsVisible &&
+            !Find<StackPanel>(panel, "EmptyState").IsVisible && cards.Items.Cast<ClipItem>().SequenceEqual(history.Store.Search("")) &&
+            cards.SelectedIndex == 0 && cards.IsKeyboardFocusWithin, "Reopening shows the full history ready for keyboard input.");
     }
     finally { panel.Close(); }
+});
+
+Run("Paste and shortcut dismissal start a fresh view without changing the pasted clip", () =>
+{
+    using var demo = new SetupDemo("Windows");
+    var history = CreateHistory(demo, seed: false);
+    for (var i = 0; i < 12; i++)
+        history.Store.Add(new ClipItem { Text = $"Note {i}", CapturedAt = DateTimeOffset.UtcNow.AddMinutes(-i) });
+    var panel = new DesktopWindows(demo, history, animate: false, positionPanel: false).Panel;
+    history.Start();
+    try
+    {
+        demo.TriggerShortcut();
+        Flush(panel);
+        var cards = Find<ListBox>(panel, "Cards");
+        var search = Find<TextBox>(panel, "SearchBox");
+        panel.KeyTextInput("Note 11");
+        Flush(panel);
+        panel.Open(positionOnScreen: false);
+        Check(cards.Items.Count == 1 && search.Text == "Note 11", "Activating the open panel keeps the current search.");
+        Press(panel, Key.Enter, PhysicalKey.Enter);
+        Check(!panel.IsVisible && demo.LastWritten?.Text == "Note 11", "Enter uses the match before resetting the view.");
+        demo.TriggerShortcut();
+        Flush(panel);
+        Check(cards.Items.Count == 12 && cards.SelectedIndex == 0 && string.IsNullOrEmpty(search.Text),
+            "A paste leaves no query on the next shortcut.");
+        cards.SelectedIndex = 10;
+        cards.ScrollIntoView(10);
+        Flush(panel);
+        var scroll = (ScrollViewer)cards.Scroll!;
+        Check(scroll.Offset.X > 0, "The row is scrolled.");
+        demo.TriggerShortcut();
+        Flush(panel);
+        history.Store.Add(new ClipItem { Text = "Latest", CapturedAt = DateTimeOffset.UtcNow.AddMinutes(1) });
+        history.HistoryChanged();
+        demo.TriggerShortcut();
+        Flush(panel);
+        Check(scroll.Offset.X == 0 && cards.SelectedItem is ClipItem { Text: "Latest" },
+            "Reopening starts with the latest item even when a previous selection moved off screen.");
+    }
+    finally { panel.Close(); history.Stop(); }
 });
 
 Run("Type to search reveals late matches, refreshes the same card and clears in place", () =>
@@ -328,6 +377,8 @@ Run("A fading panel turns around when reopened, and a paste hides it", () =>
     Flush(panel);
     try
     {
+        panel.KeyTextInput("absent phrase");
+        Flush(panel);
         panel.Dismiss();
         Check(panel.IsVisible && !panel.IsOpen, "A dismissed panel fades before it hides.");
         panel.Open(positionOnScreen: false);
@@ -338,6 +389,8 @@ Run("A fading panel turns around when reopened, and a paste hides it", () =>
             return fade.ElapsedMilliseconds > 300;
         }, "");
         Check(panel.IsVisible && panel.IsOpen, "Reopening during the fade keeps the panel on screen.");
+        Check(string.IsNullOrEmpty(Find<TextBox>(panel, "SearchBox").Text) && Find<ListBox>(panel, "Cards").SelectedIndex == 0,
+            "Reversing the fade starts with history too.");
         Press(panel, Key.Enter, PhysicalKey.Enter);
         PumpUntil(() =>
         {
@@ -345,6 +398,16 @@ Run("A fading panel turns around when reopened, and a paste hides it", () =>
             return !panel.IsVisible;
         }, "A paste hides the panel.");
         Check(demo.PasteRequests == 1, "The paste follows once the panel is gone.");
+        Flush(panel);
+        panel.Open(positionOnScreen: false);
+        Flush(panel);
+        panel.KeyTextInput("example.org");
+        Flush(panel);
+        Press(panel, Key.Enter, PhysicalKey.Enter);
+        panel.WindowState = WindowState.Minimized;
+        PumpUntil(() => !panel.IsVisible && !panel.IsPasting, "Minimizing during paste must not wait for another frame.");
+        Check(demo.PasteRequests == 2 && demo.LastWritten?.Kind == ClipKind.Link &&
+            string.IsNullOrEmpty(Find<TextBox>(panel, "SearchBox").Text), "Minimizing completes a pending paste exactly once.");
     }
     finally { panel.Close(); }
 });
@@ -365,6 +428,13 @@ Run("Collection chips scope history and display empty collections", () =>
             "The collection chip shows only its own item.");
         Click(panel, ButtonNamed(panel, empty.Name));
         Check(cards.Items.Count == 0 && HasLabel(panel, "EmptyCollection"), "An empty collection has a distinct state.");
+        panel.WindowState = WindowState.Minimized;
+        Flush(panel);
+        Check(!panel.IsVisible, "A minimized panel is dismissed.");
+        panel.Open(positionOnScreen: false);
+        Flush(panel);
+        Check(panel.IsOpen && panel.WindowState == WindowState.Normal && cards.Items.Count == 5,
+            "Restoring from minimize leaves the empty collection and shows history.");
     }
     finally { panel.Close(); }
 });

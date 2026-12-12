@@ -97,7 +97,8 @@ Each word can match the content, source app, type or a file path. Cards show
 the matching passage, even in a long note. Press **↓** and **Space** to open
 the full text at the match. You can also click the eye on a card. Images
 open in full view. Choose **100%** to inspect details. Press **Space** or
-**Esc** to return to the same card.
+**Esc** to return to the same card. Hiding the panel clears the search.
+The next time you open it, you start at the first card in **All**.
 
 Right-click a card for copy, pin and delete options. Keep prompts and snippets
 in named, colored collections outside your everyday history. Create one with

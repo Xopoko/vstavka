@@ -286,6 +286,11 @@ internal sealed partial class PanelWindow : Window
             if (_openMenu?.IsOpen != true && _collectionColorChooser?.IsDropDownOpen != true)
                 Dismiss();
         };
+        PropertyChanged += (_, change) =>
+        {
+            if (change.Property == WindowStateProperty && WindowState == WindowState.Minimized && IsVisible)
+                _ = DismissAsync(fade: false, minimized: true);
+        };
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
     }
 
@@ -322,9 +327,8 @@ internal sealed partial class PanelWindow : Window
             return;
         // HistoryCard is 246 wide with a 12 DIP trailing margin.
         var count = Math.Clamp((int)Math.Ceiling(Width / 258), 1, CardThumbnails.Capacity);
-        var start = Math.Clamp(_cards.SelectedIndex - count + 1, 0, _visible.Count - 1);
         _preparation = new CancellationTokenSource();
-        _ = _thumbnails.PrepareAsync(_visible.Skip(start).Take(count), _preparation.Token);
+        _ = _thumbnails.PrepareAsync(_visible.Take(count), _preparation.Token);
     }
 
     public void Open(bool positionOnScreen = true, ClipItem? practiceItem = null)
@@ -342,20 +346,19 @@ internal sealed partial class PanelWindow : Window
         StopMotion();
         CancelPreparation();
         if (_dismissing)
-            ClosePreview(restoreFocus: false);
+            ResetBrowser();
         _dismissing = false;
         _platform.Paste.CaptureTarget();
+        if (WindowState == WindowState.Minimized)
+            WindowState = WindowState.Normal;
         if (positionOnScreen)
             PositionAtBottom();
         Refresh();
         if (practiceItem is not null)
         {
-            _filters[_activeFilter].Button.Classes.Remove("active");
-            _activeFilter = practiceItem.CollectionId is null
+            var filter = practiceItem.CollectionId is null
                 ? 0 : Math.Max(0, _filters.FindIndex(filter => filter.Collection == practiceItem.CollectionId));
-            _filters[_activeFilter].Button.Classes.Add("active");
-            _search.Clear();
-            ApplyFilter(resetScroll: true);
+            SelectFilter(filter, clearSearch: true);
         }
         AttachNativePanel();
 
@@ -372,7 +375,7 @@ internal sealed partial class PanelWindow : Window
         Show();
         Activate();
         var practiceIndex = practiceItem is null ? -1 : _visible.ToList().FindIndex(item => item.Id == practiceItem.Id);
-        SelectCard(practiceIndex >= 0 ? practiceIndex : Math.Max(0, _cards.SelectedIndex));
+        SelectCard(Math.Max(0, practiceIndex));
         MoveDrawer(shown: true, animated);
     }
 
@@ -387,16 +390,17 @@ internal sealed partial class PanelWindow : Window
     /// <param name="fade">
     /// False when the panel only stands between the user and what they asked for, such as a paste: it is gone at once.
     /// </param>
-    private async Task DismissAsync(bool fade)
+    private async Task DismissAsync(bool fade, bool minimized = false)
     {
-        if (!IsOpen)
+        if (!IsOpen && !minimized)
             return;
         _dismissing = true;
         _openMenu?.Close();
         CloseCollectionDialog(restoreFocus: false);
-        if (Animated)
+        // A minimized window stops rendering, even if a fade is already waiting for frames.
+        StopMotion();
+        if (Animated && !minimized)
         {
-            StopMotion();
             using var cancellation = new CancellationTokenSource();
             _motion = cancellation;
             MoveDrawer(shown: false, animated: fade);
@@ -407,9 +411,8 @@ internal sealed partial class PanelWindow : Window
                 // A hidden window comes back showing its last frame, so the empty one must reach the screen first.
                 var presented = new TaskCompletionSource();
                 RequestAnimationFrame(_ => RequestAnimationFrame(_ => presented.TrySetResult()));
-                await presented.Task;
-                if (cancellation.IsCancellationRequested)
-                    return;
+                await presented.Task.WaitAsync(cancellation.Token);
+                cancellation.Token.ThrowIfCancellationRequested();
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
             {
@@ -423,9 +426,20 @@ internal sealed partial class PanelWindow : Window
         }
 
         Hide();
-        ClosePreview(restoreFocus: false);
+        ResetBrowser();
         NotifyHidden();
         _dismissing = false;
+    }
+
+    // Reset only after hiding, or when a new open interrupts the fade. Keep results stable during the exit.
+    private void ResetBrowser()
+    {
+        ClosePreview(restoreFocus: false);
+        _chipScroller.Offset = default;
+        if (_activeFilter != 0 || !string.IsNullOrEmpty(_search.Text))
+            SelectFilter(0, clearSearch: true);
+        else if (_cards.Scroll is ScrollViewer scroll)
+            scroll.Offset = default;
     }
 
     private void MoveDrawer(bool shown, bool animated)
@@ -559,12 +573,16 @@ internal sealed partial class PanelWindow : Window
         _chips.Children.Add(button);
     }
 
-    private void SelectFilter(int index)
+    private void SelectFilter(int index, bool clearSearch = false)
     {
         _filters[_activeFilter].Button.Classes.Remove("active");
         _activeFilter = index;
         _filters[_activeFilter].Button.Classes.Add("active");
-        ApplyFilter(resetScroll: true);
+        // TextChanging already filters the row and removes the highlighted matches.
+        if (clearSearch && !string.IsNullOrEmpty(_search.Text))
+            _search.Text = "";
+        else
+            ApplyFilter(resetScroll: true);
     }
 
     private void ApplyFilter(bool rebuild = false, bool resetScroll = false)
