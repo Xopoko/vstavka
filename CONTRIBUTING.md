@@ -17,6 +17,21 @@ suites your change touches; CI runs all of them on every push and pull request.
 | `Vstavka.Platform.Windows.Tests` | Windows adapter | Windows |
 | `gnome-extension/tests/run-headless.sh` | The GNOME Shell extension in a headless GNOME Shell 46 session | Linux with Docker |
 
+To measure panel opening on Windows, publish the headless test executable
+with the same ReadyToRun setting as the Windows release.
+
+```powershell
+dotnet publish tests/Vstavka.Desktop.Tests -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true -o artifacts/panel-benchmark
+& ./artifacts/panel-benchmark/Vstavka.Desktop.Tests.exe --benchmark
+```
+
+The probe builds synthetic history in memory, allows one second for background
+startup and times the shortcut handler and first rendered frame separately.
+It checks focus, item order and image thumbnails. The headless frame includes
+Skia rendering with motion off. OS hotkey delivery, disk saves and display
+latency are outside the measurement. Run each build several times on the
+same machine when comparing changes.
+
 Use synthetic data in tests, screenshots and issues. Never paste your real
 clipboard history, a `history.vstavka` file, or logs with personal paths.
 

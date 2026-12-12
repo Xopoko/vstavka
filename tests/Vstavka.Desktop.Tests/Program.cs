@@ -23,9 +23,9 @@ using Vstavka.Core.Localization;
 using Vstavka.Desktop;
 using Vstavka.Platform;
 
-if (args.Length != 0 && (args.Length != 2 || args[0] is not ("--render" or "--readme")))
+if (args.Length != 0 && args is not ["--benchmark"] && (args.Length != 2 || args[0] is not ("--render" or "--readme")))
 {
-    Console.Error.WriteLine("Usage: Vstavka.Desktop.Tests [--render <directory> | --readme <directory>]");
+    Console.Error.WriteLine("Usage: Vstavka.Desktop.Tests [--render <directory> | --readme <directory> | --benchmark]");
     return 2;
 }
 
@@ -35,6 +35,11 @@ AppBuilder.Configure<App>()
     .SetupWithoutStarting();
 
 var failures = 0;
+if (args is ["--benchmark"])
+{
+    PanelBenchmark.Run();
+    return 0;
+}
 if (args.Length == 2 && args[0] == "--readme")
 {
     Run("Render README images", () => RenderReadme(Path.GetFullPath(args[1])));
@@ -328,6 +333,8 @@ Run("Collection editing moves existing clips and confirms deletion", () =>
         Check(item.CollectionId == created.Id && cards.Items.Count == 1, "Renaming keeps the collection identity and its selected item.");
 
         var collected = cards.ContainerFromIndex(0)!.GetVisualDescendants().OfType<ClipCardView>().Single();
+        collected.RaiseEvent(new ContextRequestedEventArgs { RoutedEvent = InputElement.ContextRequestedEvent });
+        Flush(panel);
         var remove = collected.ContextMenu!.Items.OfType<MenuItem>().Single(menu => menu.Name == "RemoveFromCollection");
         remove.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Flush(panel);
@@ -350,6 +357,91 @@ Run("Collection editing moves existing clips and confirms deletion", () =>
             "Confirming deletion removes the selected collection and its clips, and returns to history.");
     }
     finally { panel.Close(); }
+});
+
+Run("The shortcut reuses unchanged cards and shows recopy metadata and current menus", () =>
+{
+    using var demo = new SetupDemo("Windows");
+    var history = CreateHistory(demo, seed: true);
+    history.Store.Settings.OnboardingCompleted = true;
+    var windows = new DesktopWindows(demo, history, animate: false, positionPanel: false);
+    var panel = windows.Panel;
+    history.Start();
+    try
+    {
+        Flush(panel);
+        Check(!panel.IsVisible, "Preparing the panel does not show it.");
+        demo.TriggerShortcut();
+        Flush(panel);
+        var cards = Find<ListBox>(panel, "Cards");
+        ClipCardView Card(int index) => cards.ContainerFromIndex(index)?.FindDescendantOfType<ClipCardView>()
+            ?? throw new InvalidOperationException($"Missing card {index}.");
+        var pin = Card(0);
+        var link = Card(1);
+        panel.Dismiss();
+        Flush(panel);
+        history.Store.Add(new ClipItem { Text = "New synthetic note" });
+        history.HistoryChanged();
+        demo.TriggerShortcut();
+        Flush(panel);
+        Check(panel.IsOpen && ReferenceEquals(Card(0), pin) && ReferenceEquals(Card(2), link) && Card(1).Item.Text == "New synthetic note",
+            "An immediate open inserts only the new note.");
+        history.Store.Add(new ClipItem { Text = "Late capture", CapturedAt = DateTimeOffset.UtcNow.AddSeconds(1) });
+        history.HistoryChanged();
+        Flush(panel);
+        Check(panel.IsOpen && ReferenceEquals(Card(0), pin) && ReferenceEquals(Card(3), link) && Card(1).Item.Text == "Late capture",
+            "A capture that finishes after opening reuses the visible cards too.");
+        panel.Dismiss();
+        history.Store.Add(new ClipItem { Text = pin.Item.Text, SourceApp = "Other editor", CapturedAt = DateTimeOffset.Now });
+        history.HistoryChanged();
+        Flush(panel);
+        demo.TriggerShortcut();
+        Flush(panel);
+        Check(ReferenceEquals(Card(0), pin) && HasText(panel, "Other editor") && cards.IsKeyboardFocusWithin,
+            "A recopy refreshes its source without replacing the selected card.");
+        Check(pin.ContextMenu!.Items.Count == 0, "Opening the panel does not construct card menu entries.");
+        var point = Center(panel, pin);
+        panel.MouseMove(point);
+        panel.MouseDown(point, MouseButton.Right);
+        panel.MouseUp(point, MouseButton.Right);
+        Flush(panel);
+        Check(pin.ContextMenu.IsOpen && pin.ContextMenu.Items.OfType<MenuItem>().Any(item => Equals(item.Header, Strings.Get("Unpin"))),
+            "A pointer request builds the menu for the current pin state.");
+        pin.ContextMenu.Close();
+        panel.Dismiss();
+        Flush(panel);
+        for (var i = 0; i < 25; i++)
+            history.Store.Add(new ClipItem { Text = $"Batch {i}", CapturedAt = DateTimeOffset.Now.AddMinutes(i) });
+        history.HistoryChanged();
+        demo.TriggerShortcut();
+        Flush(panel);
+        Check(cards.Items.Cast<ClipItem>().SequenceEqual(history.Store.Search("")) && cards.SelectedItem == pin.Item,
+            "A burst of copies preserves the selected clip and order on a full refresh.");
+    }
+    finally { panel.Close(); history.Stop(); }
+});
+
+Run("Thumbnails survive recycling but never outlive a removed image or a change to its alpha", () =>
+{
+    using var demo = new DemoPlatformServices();
+    var history = CreateHistory(demo, seed: true);
+    using var pool = new CardThumbnails(history);
+    var image = history.Store.Items.Single(item => item.Kind == ClipKind.Image);
+    var first = pool.Take(image);
+    pool.Return(image, first, false);
+    var recycled = pool.Take(image);
+    Check(first is not null && ReferenceEquals(first, recycled), "A recycled card takes the same thumbnail.");
+    pool.Return(image, recycled, false);
+    image.PreserveImageAlpha = true;
+    var updated = pool.Take(image);
+    Check(updated is not null && !ReferenceEquals(updated, first), "Changed alpha metadata requires a fresh decode.");
+    pool.Return(image, updated, true);
+    history.Store.Remove(image.Id);
+    pool.Prune();
+    history.Store.Add(image);
+    var restored = pool.Take(image);
+    Check(restored is not null && !ReferenceEquals(restored, updated), "An evicted clip has no retained thumbnail.");
+    pool.Return(image, restored, true);
 });
 
 Run("Virtualized cards, hover border, selection tint, and keyboard focus ring", () =>

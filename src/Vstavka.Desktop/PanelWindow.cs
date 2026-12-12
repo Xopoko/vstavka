@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Automation;
@@ -30,6 +31,10 @@ internal sealed partial class PanelWindow : Window
 
     private readonly IPlatformServices _platform;
     private readonly DesktopHistory _history;
+    private readonly CardThumbnails _thumbnails;
+    private CancellationTokenSource? _preparation;
+    private bool _closed;
+    private bool _prepareQueued;
     private readonly bool? _animate;
     private readonly Border _drawer;
     private readonly Grid _browser;
@@ -50,6 +55,7 @@ internal sealed partial class PanelWindow : Window
     private readonly ColumnDefinition _searchColumn = new(new GridLength(248));
     private IReadOnlyList<ClipCollection> _collections = [];
     private IReadOnlyList<ClipItem> _visible = [];
+    private ObservableCollection<ClipItem> _rows = [];
     private ContextMenu? _openMenu;
     private readonly DoubleTransition _fade = new() { Property = OpacityProperty };
     private readonly TransformOperationsTransition _rise = new() { Property = RenderTransformProperty };
@@ -63,6 +69,7 @@ internal sealed partial class PanelWindow : Window
     private bool _isShowing;
     private bool _dismissing;
     private bool _pasting;
+    private (string Text, string? StorageWarning, bool Warning)? _simpleStatus;
 
     private bool ClipboardOnly => _platform is MacPlatformServices { IsAppStoreBuild: true };
     private bool Animated => _animate ?? DesktopMotion.Enabled;
@@ -77,6 +84,7 @@ internal sealed partial class PanelWindow : Window
     {
         _platform = platform;
         _history = history;
+        _thumbnails = new CardThumbnails(history);
         _animate = animate;
         _drawerMotion = [_fade, _rise];
 
@@ -187,10 +195,14 @@ internal sealed partial class PanelWindow : Window
         }, RoutingStrategies.Tunnel);
         _cards.ContextRequested += (sender, e) =>
         {
-            // A keyboard context request starts on the list item, above the card visual.
-            if (!e.TryGetPosition(_cards, out _) && _cards.SelectedIndex >= 0 &&
-                _cards.ContainerFromIndex(_cards.SelectedIndex)?.FindDescendantOfType<ClipCardView>() is { ContextMenu: { } menu } card)
+            // Keyboard requests and clicks on blank card space can both start above the card visual.
+            var container = e.TryGetPosition(_cards, out _)
+                ? (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true)
+                : _cards.SelectedIndex >= 0 ? _cards.ContainerFromIndex(_cards.SelectedIndex) : null;
+            if (container?.FindDescendantOfType<ClipCardView>() is { ContextMenu: { } menu } card)
             {
+                // Explicit Open bypasses the Opening event raised by a pointer request.
+                PopulateCardMenu(menu, card);
                 menu.Open(card);
                 e.Handled = true;
             }
@@ -256,8 +268,11 @@ internal sealed partial class PanelWindow : Window
         _history.Changed += OnHistoryChanged;
         Closed += (_, _) =>
         {
+            _closed = true;
             StopMotion();
             _reflow?.Cancel();
+            CancelPreparation();
+            _thumbnails.Dispose();
             _history.Changed -= OnHistoryChanged;
             if (settings is not null)
                 settings.ColorValuesChanged -= OnSystemColorsChanged;
@@ -278,6 +293,40 @@ internal sealed partial class PanelWindow : Window
         source is Visual visual && visual.FindAncestorOfType<Button>(includeSelf: true) is null
             ? visual.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.Content as ClipItem : null;
 
+    // Warm up the template without showing a window, focusing it or capturing a paste target.
+    internal void Prepare(bool positionOnScreen)
+    {
+        if (_closed || IsVisible || !_dirty)
+            return;
+        if (positionOnScreen)
+            PositionAtBottom();
+        Refresh();
+        PrepareThumbnails();
+        ApplyTemplate();
+        var size = new Size(Width, Height);
+        _drawer.Measure(size);
+        _drawer.Arrange(new Rect(size));
+    }
+
+    private void CancelPreparation()
+    {
+        _preparation?.Cancel();
+        _preparation?.Dispose();
+        _preparation = null;
+    }
+
+    private void PrepareThumbnails()
+    {
+        CancelPreparation();
+        if (_visible.Count == 0)
+            return;
+        // HistoryCard is 246 wide with a 12 DIP trailing margin.
+        var count = Math.Clamp((int)Math.Ceiling(Width / 258), 1, CardThumbnails.Capacity);
+        var start = Math.Clamp(_cards.SelectedIndex - count + 1, 0, _visible.Count - 1);
+        _preparation = new CancellationTokenSource();
+        _ = _thumbnails.PrepareAsync(_visible.Skip(start).Take(count), _preparation.Token);
+    }
+
     public void Open(bool positionOnScreen = true, ClipItem? practiceItem = null)
     {
         if (_pasting)
@@ -289,6 +338,7 @@ internal sealed partial class PanelWindow : Window
         }
 
         StopMotion();
+        CancelPreparation();
         if (_dismissing)
             ClosePreview(restoreFocus: false);
         _dismissing = false;
@@ -307,9 +357,9 @@ internal sealed partial class PanelWindow : Window
         }
         AttachNativePanel();
 
-        // The panel rises from the screen edge it is docked to. Reopened in the middle of a dismissal, it turns
-        // around from where it is; otherwise its first frame is laid out before the window is on screen.
-        var animated = Animated;
+        // Show the Windows panel at full contrast on its first frame. Elsewhere a
+        // dismissal can still reverse from the current point in the transition.
+        var animated = _platform.Name != "Windows" && Animated;
         if (!IsVisible)
             MoveDrawer(shown: !animated, animated: false);
         if (!_isShowing)
@@ -424,11 +474,25 @@ internal sealed partial class PanelWindow : Window
     private void OnHistoryChanged()
     {
         _dirty = true;
+        _thumbnails.Prune();
         if (IsOpen)
         {
             if (_previewItem is not null && !_history.Store.Items.Contains(_previewItem))
                 ClosePreview();
             Refresh();
+        }
+        else if (!IsVisible && !_prepareQueued && _platform.Name == "Windows" && _filters.Count > 0)
+        {
+            _prepareQueued = true;
+            Dispatcher.UIThread.Post(() =>
+            {
+                _prepareQueued = false;
+                if (!_closed && !IsVisible && _dirty)
+                {
+                    Refresh();
+                    PrepareThumbnails();
+                }
+            }, DispatcherPriority.Background);
         }
     }
 
@@ -508,18 +572,22 @@ internal sealed partial class PanelWindow : Window
         if (kind == ClipKind.Text)
             matches = matches.Where(item => item.Kind is ClipKind.Text or ClipKind.Color).ToArray();
 
-        var previous = (_cards.SelectedItem as ClipItem)?.Id;
+        var previous = _cards.SelectedItem as ClipItem;
         var slot = _cards.SelectedIndex;
-        var focusCards = _cards.IsKeyboardFocusWithin;
+        var focusCards = IsOpen && _cards.IsKeyboardFocusWithin;
         var before = _visible;
         var scroller = _cards.Scroll as ScrollViewer;
         var offset = scroller?.Offset.X ?? 0;
         if (rebuild || !_visible.SequenceEqual(matches))
         {
             _visible = matches;
-            _cards.ItemsSource = matches;
+            if (!rebuild || !UpdateRows(matches))
+            {
+                _rows = new ObservableCollection<ClipItem>(matches);
+                _cards.ItemsSource = _rows;
+            }
         }
-        var index = resetScroll ? 0 : matches.ToList().FindIndex(item => item.Id == previous);
+        var index = resetScroll ? 0 : previous is null ? -1 : _rows.IndexOf(previous);
         // When the selected card leaves the row, the one that takes its place is selected.
         if (index < 0)
             index = rebuild ? Math.Clamp(slot, 0, Math.Max(0, matches.Count - 1)) : 0;
@@ -544,6 +612,49 @@ internal sealed partial class PanelWindow : Window
                 : (Symbol.Clipboard, "EmptyHistory", "EmptyHistoryHint");
             ShowEmpty(icon, title, hint);
         }
+    }
+
+    // Captures normally prepend one card, move a duplicate or drop the oldest entry.
+    // Keep the other realized controls and their decoded images, even if a capture
+    // arrives just after the shortcut opens the panel.
+    private bool UpdateRows(IReadOnlyList<ClipItem> matches)
+    {
+        const int maxChanges = 16;
+        if (_rows.Count == 0 || Math.Abs(matches.Count - _rows.Count) > maxChanges)
+            return false;
+        var changes = 0;
+        if (_rows.Count > matches.Count)
+        {
+            var keep = matches.ToHashSet();
+            for (var i = _rows.Count - 1; i >= 0; i--)
+            {
+                if (keep.Contains(_rows[i]))
+                    continue;
+                if (++changes > maxChanges)
+                    return false;
+                _rows.RemoveAt(i);
+            }
+        }
+        for (var i = 0; i < matches.Count; i++)
+        {
+            if (i < _rows.Count && _rows[i] == matches[i])
+                continue;
+            if (++changes > maxChanges)
+                return false;
+            var old = _rows.IndexOf(matches[i]);
+            if (old >= 0)
+                _rows.Move(old, i);
+            else
+                _rows.Insert(i, matches[i]);
+        }
+        while (_rows.Count > matches.Count)
+            _rows.RemoveAt(_rows.Count - 1);
+        foreach (var container in _cards.GetRealizedContainers().ToArray())
+        {
+            if (container.FindDescendantOfType<ClipCardView>() is { } card)
+                card.RefreshMetadata();
+        }
+        return true;
     }
 
     /// <summary>
@@ -633,6 +744,10 @@ internal sealed partial class PanelWindow : Window
             _ => notice?.Message ?? _history.Warning ?? Strings.Get(_history.Paused ? "Paused"
                 : _platform is DemoPlatformServices ? "DemoStatus" : "LocalHistory")
         };
+        var state = (text, _history.Warning, warning);
+        if (notice?.Resolve is null && _simpleStatus == state)
+            return;
+        _simpleStatus = notice?.Resolve is null ? state : null;
         var label = PanelVisuals.Label(text, TextSize.Caption, "MutedBrush");
         label.Name = "PlatformStatus";
         ToolTip.SetTip(label, _history.Warning is { } storageWarning && text != storageWarning
@@ -778,8 +893,18 @@ internal sealed partial class PanelWindow : Window
 
     private ClipCardView CreateCard(ClipItem item)
     {
-        var card = new ClipCardView(item, _history, _query, () => TogglePin(item), () => ShowPreview(item));
+        var card = new ClipCardView(item, _history, _thumbnails, _query, () => TogglePin(item), () => ShowPreview(item));
         var menu = new ContextMenu { FlowDirection = FlowDirection };
+        menu.Opening += (_, _) => PopulateCardMenu(menu, card);
+        TrackMenu(menu);
+        card.ContextMenu = menu;
+        return card;
+    }
+
+    private void PopulateCardMenu(ContextMenu menu, ClipCardView card)
+    {
+        var item = card.Item;
+        menu.Items.Clear();
         menu.Items.Add(Option(ClipboardOnly ? "Copy" : "Paste", () => _ = PasteAsync(item, false), new KeyGesture(Key.Enter)));
         if (item.Kind != ClipKind.Image)
             menu.Items.Add(Option(ClipboardOnly ? "CopyPlain" : "PastePlain", () => _ = PasteAsync(item, true), new KeyGesture(Key.Enter, KeyModifiers.Shift)));
@@ -797,9 +922,6 @@ internal sealed partial class PanelWindow : Window
         menu.Items.Add(Option(item.IsPinned ? "Unpin" : "Pin", () => TogglePin(item)));
         AddCardCollectionOptions(menu, item, card);
         menu.Items.Add(Option("Delete", () => Delete(item), new KeyGesture(Key.Delete)));
-        TrackMenu(menu);
-        card.ContextMenu = menu;
-        return card;
     }
 
     private static MenuItem Option(string key, Action click, KeyGesture? gesture = null)

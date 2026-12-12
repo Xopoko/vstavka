@@ -101,6 +101,12 @@ internal sealed class DesktopWindows
         panel.SettingsRequested += OpenSettings;
         panel.Feedback += text => _feedback?.Invoke(text, panel);
         panel.PracticeTarget = () => Onboarding is { Practicing: true } window ? window : null;
+        if (_platform.Name == "Windows" && _history.Store.Settings.OnboardingCompleted)
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (Panel == panel)
+                    panel.Prepare(_positionPanel);
+            }, DispatcherPriority.Background);
         return panel;
     }
 

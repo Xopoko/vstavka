@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -16,24 +17,33 @@ namespace Vstavka.Desktop;
 internal sealed class ClipCardView : UserControl
 {
     private readonly DesktopHistory _history;
+    private readonly CardThumbnails _thumbnails;
     private readonly Image _sourceImage = new() { Width = IconSize.Control, Height = IconSize.Control };
     private readonly SymbolIcon _sourceFallback = PanelVisuals.Glyph(Symbol.AppGeneric, IconSize.Control, "MutedBrush");
     private readonly Image _previewImage = new() { Stretch = Stretch.Uniform };
     private readonly TextBlock _imageFallback = PanelVisuals.Label(Strings.Get("ImagePreview"), TextSize.Caption, "MutedBrush");
     private Bitmap? _sourceBitmap;
     private Bitmap? _previewBitmap;
+    private bool? _previewAlpha;
     private readonly TextBlock _type;
     private readonly TextBlock _source;
+    private readonly TextBlock _time = PanelVisuals.Label("", TextSize.Caption, "MutedBrush");
+    private readonly Button _pin;
+    private ReadOnlyMemory<byte> _sourceIcon;
+    private string? _sourceName;
+    private DateTimeOffset _capturedAt;
+    private bool _pinned;
     private readonly Border _body = new();
     private ClipSearch? _search;
 
     public ClipItem Item { get; }
 
-    public ClipCardView(ClipItem item, DesktopHistory history, ClipSearch search,
+    public ClipCardView(ClipItem item, DesktopHistory history, CardThumbnails thumbnails, ClipSearch search,
         Action togglePin, Action preview)
     {
         Item = item;
         _history = history;
+        _thumbnails = thumbnails;
 
         var typeIcon = item.Kind switch
         {
@@ -49,16 +59,14 @@ internal sealed class ClipCardView : UserControl
         var inspect = PanelVisuals.IconButton(Symbol.Eye, Strings.Get("Preview"), preview);
         inspect.Classes.Add("card-action");
         inspect.Name = "PreviewClip";
-        var pinLabel = Strings.Get(item.IsPinned ? "Unpin" : "Pin");
-        var pin = PanelVisuals.IconButton(Symbol.Pin, pinLabel, togglePin);
-        pin.Content = PanelVisuals.Glyph(Symbol.Pin, IconSize.Control, item.IsPinned ? "AccentBrush" : null, item.IsPinned);
+        _pin = PanelVisuals.IconButton(Symbol.Pin, Strings.Get("Pin"), togglePin);
 
         var header = new Grid { ColumnDefinitions = new("20,*,Auto"), Margin = new Thickness(Space.L, 0, Space.Xs, 0) };
         var glyph = PanelVisuals.Glyph(typeIcon, IconSize.Inline, item.Kind + "TypeBrush");
         glyph.HorizontalAlignment = HorizontalAlignment.Left;
         header.Children.Add(glyph);
         AddColumn(header, _type, 1);
-        AddColumn(header, SetupVisuals.Horizontal(0, inspect, pin), 2);
+        AddColumn(header, SetupVisuals.Horizontal(0, inspect, _pin), 2);
 
         UpdateSearch(search);
         Grid.SetRow(_body, 1);
@@ -66,7 +74,7 @@ internal sealed class ClipCardView : UserControl
         Grid.SetRow(footer, 2);
         Content = new Grid { RowDefinitions = new("39,*,35"), Children = { header, _body, footer } };
         AutomationProperties.SetName(this, item.Title);
-        AttachedToVisualTree += (_, _) => LoadBitmaps();
+        AttachedToVisualTree += (_, _) => RefreshMetadata();
         DetachedFromVisualTree += (_, _) => ReleaseBitmaps();
     }
 
@@ -76,9 +84,51 @@ internal sealed class ClipCardView : UserControl
             return;
         _search = search;
         Highlight(_type, Item.TypeLabel, search);
-        Highlight(_source, string.IsNullOrWhiteSpace(Item.SourceApp) ? Strings.Get("Clipboard") : Item.SourceApp, search);
+        UpdateSource(search);
         if (Item.Kind != ClipKind.Image || _body.Child is null)
             _body.Child = CreateBody(search);
+    }
+
+    private void UpdateSource(ClipSearch search)
+    {
+        _sourceName = Item.SourceApp;
+        Highlight(_source, string.IsNullOrWhiteSpace(_sourceName) ? Strings.Get("Clipboard") : _sourceName, search);
+    }
+
+    internal void RefreshMetadata()
+    {
+        if (_sourceName != Item.SourceApp)
+            UpdateSource(_search!);
+        if (_pinned != Item.IsPinned)
+        {
+            _pinned = Item.IsPinned;
+            _pin.Content = PanelVisuals.Glyph(Symbol.Pin, IconSize.Control, _pinned ? "AccentBrush" : null, _pinned);
+            PanelVisuals.NameButton(_pin, Strings.Get(_pinned ? "Unpin" : "Pin"));
+        }
+        if (_capturedAt != Item.CapturedAt)
+        {
+            _capturedAt = Item.CapturedAt;
+            var captured = _capturedAt.ToLocalTime();
+            _time.Text = captured.ToString(captured.Date == DateTime.Today ? "t" : "d", Strings.Culture);
+        }
+        var icon = _history.Store.GetSourceIcon(Item.SourceApp);
+        if (!_sourceIcon.Equals(icon))
+        {
+            _sourceIcon = icon;
+            _sourceBitmap?.Dispose();
+            _sourceBitmap = Decode(icon);
+            _sourceImage.Source = _sourceBitmap;
+        }
+        _sourceFallback.IsVisible = _sourceBitmap is null;
+        if (Item.Kind == ClipKind.Image && _previewAlpha != Item.PreserveImageAlpha)
+        {
+            if (_previewAlpha is { } previous)
+                _thumbnails.Return(Item, _previewBitmap, previous);
+            _previewAlpha = Item.PreserveImageAlpha;
+            _previewBitmap = _thumbnails.Take(Item);
+            _previewImage.Source = _previewBitmap;
+            _imageFallback.IsVisible = _previewBitmap is null;
+        }
     }
 
     private static void Highlight(TextBlock label, string text, ClipSearch search)
@@ -190,12 +240,10 @@ internal sealed class ClipCardView : UserControl
 
     private Border CreateFooter()
     {
-        var captured = Item.CapturedAt.ToLocalTime();
-        var time = captured.Date == DateTime.Today ? captured.ToString("t", Strings.Culture) : captured.ToString("d", Strings.Culture);
         var details = new Grid { ColumnDefinitions = new("16,6,*,8,Auto") };
         details.Children.Add(new Grid { VerticalAlignment = VerticalAlignment.Center, Children = { _sourceFallback, _sourceImage } });
         AddColumn(details, _source, 2);
-        AddColumn(details, PanelVisuals.Label(time, TextSize.Caption, "MutedBrush"), 4);
+        AddColumn(details, _time, 4);
         var footer = new Border
         {
             Margin = new Thickness(Space.M, 0), Padding = new Thickness(Space.Xs, 0),
@@ -224,22 +272,14 @@ internal sealed class ClipCardView : UserControl
         grid.Children.Add(child);
     }
 
-    private void LoadBitmaps()
-    {
-        _sourceBitmap = Decode(_history.Store.GetSourceIcon(Item.SourceApp));
-        _sourceImage.Source = _sourceBitmap;
-        _sourceFallback.IsVisible = _sourceBitmap is null;
-        if (Item.Kind == ClipKind.Image && _history.GetImageBytes(Item) is { Length: > 0 } bytes)
-            _previewBitmap = Decode(bytes, maxEdge: 520);
-        _previewImage.Source = _previewBitmap;
-        _imageFallback.IsVisible = _previewBitmap is null;
-    }
-
     private void ReleaseBitmaps()
     {
         _sourceImage.Source = _previewImage.Source = null;
         _sourceBitmap?.Dispose();
-        _previewBitmap?.Dispose();
+        if (_previewAlpha is { } alpha)
+            _thumbnails.Return(Item, _previewBitmap, alpha);
+        _previewAlpha = null;
+        _sourceIcon = default;
         _sourceBitmap = _previewBitmap = null;
     }
 
@@ -249,7 +289,9 @@ internal sealed class ClipCardView : UserControl
             return null;
         try
         {
-            using var stream = new MemoryStream(png.ToArray(), writable: false);
+            using var stream = MemoryMarshal.TryGetArray(png, out var segment)
+                ? new MemoryStream(segment.Array!, segment.Offset, segment.Count, writable: false)
+                : new MemoryStream(png.ToArray(), writable: false);
             if (maxEdge is int pixels && ClipboardImageLimits.TryReadPngSize(png.Span, out var w, out var h))
             {
                 if (!ClipboardImageLimits.FitsPixelLimit(w, h))
