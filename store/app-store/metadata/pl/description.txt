@@ -6,7 +6,8 @@ CO ZAPISUJE VSTAVKA
 • Domyślnie Vstavka zachowuje 500 najnowszych pozycji z ostatnich 30 dni. Możesz ustawić limit pozycji i czas ich przechowywania
 
 ZNAJDŹ TO, CO KOPIUJESZ
-• Szukaj w historii
+• Przeszukuj historię i zobacz znalezione słowa w kontekście
+• Otwórz podgląd tekstu lub obrazu przed ponownym skopiowaniem pozycji do schowka
 • Filtruj według typu, wybierając „Tekst”, „Linki”, „Obrazy” lub „Pliki”
 • Przypinaj często używane pozycje. Pozycje w kategorii „Przypięte” pozostają zapisane, dopóki ich nie usuniesz
 • Przechodź między kartami klawiszami strzałek lub wybierz kartę według jej pozycji za pomocą jednego ze skrótów od Command–1 do Command–9

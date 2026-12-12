@@ -6,7 +6,8 @@ WAS VSTAVKA SPEICHERT
 • Standardmäßig bleiben die 500 neuesten Einträge der letzten 30 Tage erhalten. Du kannst festlegen, wie viele Einträge du wie lange aufbewahrst
 
 SCHNELL WIEDERFINDEN
-• Durchsuche den Verlauf
+• Durchsuche den Verlauf und sieh Treffer im Zusammenhang
+• Öffne die Vorschau, um Text zu lesen oder Bilder anzusehen, bevor du den Eintrag zurück in die Zwischenablage kopierst
 • Filtere nach „Text“, „Links“, „Bilder“ oder „Dateien“
 • Hefte Einträge an, die du oft verwendest. Einträge unter „Angeheftet“ bleiben erhalten, bis du sie entfernst
 • Wechsle mit den Pfeiltasten zwischen den Karten oder wähle mit Befehl–1 bis Befehl–9 eine Karte anhand ihrer Position aus

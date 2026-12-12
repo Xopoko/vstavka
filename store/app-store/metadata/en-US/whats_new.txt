@@ -1,0 +1,1 @@
+Search results show matching words in context. You can preview items before copying them back to the clipboard. The history panel opens faster.

@@ -1,1 +1,1 @@
-Abre el historial con Mayúsculas–Comando–V para buscar y fijar lo que copiaste. Vstavka es gratis y de código abierto y guarda tu historial cifrado en tu Mac.
+Encuentra lo que copiaste con la búsqueda y la vista previa. El historial cifrado del portapapeles se queda en tu Mac.

@@ -6,7 +6,8 @@ CE QUE VSTAVKA CONSERVE
 • Par défaut, Vstavka conserve les 500 éléments les plus récents parmi ceux copiés au cours des 30 derniers jours. Vous choisissez combien d’éléments garder et pendant combien de temps
 
 RETROUVEZ VOS COPIES
-• Recherchez dans l’historique
+• Recherchez dans l’historique et voyez les mots trouvés dans leur contexte
+• Ouvrez l’aperçu pour lire le texte ou examiner l’image avant de recopier l’élément dans le presse-papiers
 • Filtrez par type avec « Texte », « Liens », « Images » ou « Fichiers »
 • Épinglez les éléments que vous utilisez souvent. Ils restent dans « Épinglés » jusqu’à ce que vous les retiriez
 • Passez d’une carte à l’autre avec les touches fléchées ou utilisez un raccourci de Commande–1 à Commande–9 pour choisir une carte selon sa position

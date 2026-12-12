@@ -6,7 +6,8 @@ COSA CONSERVA
 • Per impostazione predefinita vengono conservati i 500 elementi più recenti tra quelli copiati negli ultimi 30 giorni. Decidi tu quanti tenerne e per quanto tempo
 
 TROVA QUELLO CHE HAI COPIATO
-• Cerca nella cronologia
+• Cerca nella cronologia e leggi le corrispondenze nel loro contesto
+• Apri l’anteprima per leggere il testo o vedere l’immagine prima di ricopiare l’elemento negli appunti
 • Filtra per tipo con «Testo», «Collegamenti», «Immagini» o «File»
 • Fissa gli elementi che usi spesso. Gli elementi in «Fissati» restano salvati finché non li rimuovi
 • Passa da una scheda all’altra con i tasti freccia oppure usa una scorciatoia da Comando–1 a Comando–9 per scegliere una scheda in base alla sua posizione

@@ -1,0 +1,1 @@
+Wyniki wyszukiwania pokazują znalezione słowa w kontekście. Pozycje można podejrzeć przed ponownym skopiowaniem do schowka. Panel historii otwiera się szybciej.

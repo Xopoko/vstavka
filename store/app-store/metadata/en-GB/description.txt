@@ -6,7 +6,8 @@ WHAT IT KEEPS
 • The last 500 items from the past 30 days by default; you decide how many items to keep and for how long
 
 FIND IT QUICKLY
-• Search your history
+• Search your history and see matching words in context
+• Open a preview to read text or inspect an image before copying the item back to the clipboard
 • Filter by type: text, links, images or files
 • Pin the items you use often; pinned items stay until you remove them
 • Move between cards with the arrow keys, or press Command–1 to Command–9 to pick a card by its position

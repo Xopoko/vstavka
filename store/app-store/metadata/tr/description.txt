@@ -6,7 +6,8 @@ NELERİ SAKLAR?
 • Varsayılan olarak son 30 günde kopyalanan en yeni 500 öğe saklanır. Kaç öğenin ne kadar süreyle saklanacağını siz belirleyin
 
 ARADIĞINIZI HEMEN BULUN
-• Geçmişte arayın
+• Geçmişte arayın ve eşleşen sözcükleri bağlamı içinde görün
+• Öğeyi panoya geri kopyalamadan önce önizlemeyi açıp metni okuyun veya görseli inceleyin
 • Türe göre filtrelemek için “Metin”, “Bağlantılar”, “Görseller” veya “Dosyalar”ı seçin
 • Sık kullandığınız öğeleri sabitleyin. “Sabitlenenler” bölümündeki öğeler siz kaldırana kadar saklanır
 • Ok tuşlarıyla kartlar arasında gezinin veya Komut–1 ile Komut–9 arasındaki kısayollarla kartı sırasına göre seçin

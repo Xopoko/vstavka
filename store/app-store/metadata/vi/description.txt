@@ -6,7 +6,8 @@ Nội dung được lưu
 • Mặc định lưu tối đa 500 mục mới nhất trong 30 ngày qua. Bạn có thể đổi số mục và thời gian lưu
 
 Tìm nhanh nội dung cần dùng
-• Tìm trong lịch sử
+• Tìm trong lịch sử và xem từ khớp cùng đoạn văn bản xung quanh
+• Mở bản xem trước để đọc văn bản hoặc xem hình ảnh trước khi chép mục trở lại bảng nhớ tạm
 • Lọc theo loại: văn bản, liên kết, hình ảnh hoặc tệp
 • Ghim những mục thường dùng. Các mục đã ghim được giữ lại cho đến khi bạn xóa chúng
 • Dùng các phím mũi tên để di chuyển giữa các thẻ hoặc nhấn từ Command-1 đến Command-9 để chọn thẻ theo vị trí

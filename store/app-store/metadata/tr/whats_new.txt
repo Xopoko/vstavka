@@ -1,0 +1,1 @@
+Arama sonuçları eşleşen sözcükleri bağlamı içinde gösterir. Öğeleri panoya geri kopyalamadan önce önizleyebilirsiniz. Geçmiş paneli daha hızlı açılır.

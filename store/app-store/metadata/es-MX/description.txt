@@ -6,7 +6,8 @@ QUÉ GUARDA
 • Por defecto, conserva los 500 elementos más recientes de los últimos 30 días. Tú eliges cuántos conservar y durante cuánto tiempo
 
 ENCUENTRA LO QUE BUSCAS
-• Busca en el historial
+• Busca en el historial y ve las palabras que coinciden dentro del texto
+• Abre la vista previa para leer el texto o ver la imagen antes de volver a copiar el elemento al portapapeles
 • Filtra por tipo con «Texto», «Enlaces», «Imágenes» o «Archivos»
 • Fija lo que usas a menudo. Los elementos de «Fijados» se conservan hasta que los quites
 • Muévete entre las tarjetas con las flechas del teclado o usa un atajo de Comando–1 a Comando–9 para elegir una tarjeta por su posición

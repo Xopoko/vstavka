@@ -1,1 +1,1 @@
-Naciśnij Shift–Command–V, by przeszukać historię i przypiąć wybrane pozycje. Vstavka ma otwarty kod, jest darmowa i przechowuje zaszyfrowaną historię na Macu.
+Odszukuj skopiowane pozycje i sprawdzaj je w podglądzie. Zaszyfrowana historia schowka zostaje na twoim Macu.

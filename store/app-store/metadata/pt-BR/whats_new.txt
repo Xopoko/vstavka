@@ -1,0 +1,1 @@
+A busca mostra os termos encontrados no contexto. Você pode ver uma prévia dos itens antes de copiá-los de volta para a área de transferência. O painel do histórico abre mais rápido.

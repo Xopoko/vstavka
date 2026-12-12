@@ -1,0 +1,1 @@
+Los resultados de búsqueda muestran las coincidencias en su contexto. Puedes ver los elementos antes de volver a copiarlos al portapapeles. El panel del historial se abre más rápido.
