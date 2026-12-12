@@ -93,22 +93,8 @@
   <Style Selector="Button.card-action">
     <Setter Property="IsVisible" Value="False" />
   </Style>
-  <Style Selector="ListBoxItem:selected Button.card-action, ListBoxItem:pointerover Button.card-action, Button.card-action.combining">
+  <Style Selector="ListBoxItem:selected Button.card-action, ListBoxItem:pointerover Button.card-action">
     <Setter Property="IsVisible" Value="True" />
-  </Style>
-  <Style Selector="Button.card-action.chosen">
-    <Setter Property="Width" Value="NaN" />
-    <Setter Property="MinWidth" Value="{x:Static d:ControlSize.Compact}" />
-    <Setter Property="Padding" Value="4,0" />
-    <Setter Property="Height" Value="{x:Static d:ControlSize.Compact}" />
-    <Setter Property="MinHeight" Value="{x:Static d:ControlSize.Compact}" />
-    <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
-    <Setter Property="Foreground" Value="{DynamicResource PrimaryInkBrush}" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="FontSize" Value="{x:Static d:TextSize.Caption}" />
-  </Style>
-  <Style Selector="Button.card-action.chosen:pointerover">
-    <Setter Property="Background" Value="{DynamicResource PrimaryHoverBrush}" />
   </Style>
   <Style Selector="Button.chip">
     <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
@@ -119,7 +105,7 @@
     <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
-  <Style Selector="Button.permission, Button.permission:pointerover, Button.combine, Button.combine:pointerover">
+  <Style Selector="Button.permission, Button.permission:pointerover">
     <Setter Property="MinHeight" Value="{x:Static d:ControlSize.Compact}" />
     <Setter Property="FontSize" Value="{x:Static d:TextSize.Caption}" />
     <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />

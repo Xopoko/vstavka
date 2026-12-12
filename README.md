@@ -86,27 +86,18 @@ grant permissions and try a copy and paste.
 | Use as plain text, or copy the paths from a file card | **Shift+Enter** | **Shift+Enter** |
 | Use a visible card by position | **Ctrl+1 … 9** | **⌘1 … 9** |
 | Search | Start typing or **Ctrl+F** | Start typing or **⌘F** |
-| Preview an image or edit a copy of the selected card | **Space** | **Space** |
-| Add a card to a combined paste or remove it | **Shift+Space** or **Ctrl+click** | **Shift+Space** or **⌘+click** |
-| Review the combined text, then press again to use it | **Ctrl+Enter** | **⌘Enter** |
+| Show or close a preview | **Space** | **Space** |
 | Delete the selected card | **Delete** | **Delete** (⌫) |
-| Leave preview, clear a search, clear the selection, then hide the panel | **Esc** | **Esc** |
+| Leave preview, clear a search, then hide the panel | **Esc** | **Esc** |
 
-### Find and reuse clips
+### Find and preview clips
 
 Type while a card is focused to search the current category or collection.
 Each word can match the content, source app, type or a file path. Cards show
 the matching passage, even in a long note. Press **↓** and **Space** to open
-the full text at the match. For an image, choose **100%** to inspect details.
-
-To combine clips, click the circled **+** on each card in the order you want.
-You can switch filters and collections between picks. Choose **Combine** to
-review the text, edit it and paste once. Each clip starts on a new line.
-Files contribute their full paths. Images paste separately.
-
-Editing a copy leaves the original cards untouched. **Enter** adds a line in
-the editor. **Esc** returns to the cards and discards edits. Closing the panel
-discards the selection too.
+the full text at the match. You can also click the eye on a card. Images
+open in full view. Choose **100%** to inspect details. Press **Space** or
+**Esc** to return to the same card.
 
 Right-click a card for copy, pin and delete options. Keep prompts and snippets
 in named, colored collections outside your everyday history. Create one with

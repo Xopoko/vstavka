@@ -89,9 +89,9 @@ Run("Type to search reveals late matches, refreshes the same card and clears in 
         Check(Highlighted("bridge") && Highlighted("Notebook") && !Highlighted("River"), "The unchanged result gets new highlights.");
         Press(panel, Key.Down, PhysicalKey.ArrowDown);
         Press(panel, Key.Space, PhysicalKey.Space);
-        var editor = Find<TextBox>(panel, "PasteEditor");
-        Check(editor.Text == text && editor.CaretIndex == text.IndexOf("bridge", StringComparison.Ordinal) &&
-            editor.GetVisualDescendants().OfType<ScrollViewer>().Any(scroll => scroll.Offset.Y > 0),
+        var preview = Find<SelectableTextBlock>(panel, "PreviewText");
+        Check(preview.Text == text && preview.SelectedText == "bridge" &&
+            preview.FindAncestorOfType<ScrollViewer>()!.Offset.Y > 0,
             "Preview scrolls the original to the match.");
         Press(panel, Key.Escape, PhysicalKey.Escape);
         Check(cards.IsKeyboardFocusWithin && search.Text == "bridge notebook", "Esc returns to the filtered result.");
@@ -106,7 +106,7 @@ Run("Type to search reveals late matches, refreshes the same card and clears in 
     finally { panel.Close(); }
 });
 
-Run("Combine across collections in selection order and paste a one-time edit", () =>
+Run("Space previews the selected clip without editing, pasting or losing the card", () =>
 {
     using var demo = new DemoPlatformServices();
     var history = CreateHistory(demo, seed: true);
@@ -114,116 +114,62 @@ Run("Combine across collections in selection order and paste a one-time edit", (
     try
     {
         var cards = Find<ListBox>(panel, "Cards");
-        var original = history.Store.Items.Select(item => (item.Id, item.Text, item.CollectionId)).ToArray();
-        var file = cards.Items.Cast<ClipItem>().Single(item => item.Kind == ClipKind.Files);
-        var link = (ClipItem)cards.Items[1]!;
-        var target = Center(panel, cards.ContainerFromIndex(1)!);
-        panel.MouseDown(target, MouseButton.Left, CommandModifier());
-        panel.MouseUp(target, MouseButton.Left, CommandModifier());
-        Flush(panel);
-        Check(Equals(Find<Button>(cards.ContainerFromIndex(1)!, "CombineClip").Content, "1"), "A modified click numbers the link.");
-        Click(panel, Find<Button>(cards.ContainerFromIndex(4)!, "CombineClip"));
-        Click(panel, ButtonNamed(panel, "Field notes"));
-        Press(panel, Key.F, PhysicalKey.F, CommandModifier());
-        Press(panel, Key.Down, PhysicalKey.ArrowDown);
-        Press(panel, Key.Space, PhysicalKey.Space, RawInputModifiers.Shift);
-        var saved = (ClipItem)cards.SelectedItem!;
-        panel.KeyPress(Key.Enter, CommandModifier(), PhysicalKey.Enter, "");
-        panel.KeyPress(Key.Enter, CommandModifier(), PhysicalKey.Enter, "");
-        panel.KeyRelease(Key.Enter, CommandModifier(), PhysicalKey.Enter, "");
-        Flush(panel);
-        Check(demo.LastWritten is null, "Holding the shortcut opens review without pasting.");
-        var editor = Find<TextBox>(panel, "PasteEditor");
-        Check(editor.IsFocused && editor.Text == string.Join(Environment.NewLine, [link.Text, .. file.Files, saved.Text]),
-            "The original text and full paths are joined in pick order across filters.");
-        var before = editor.Text;
-        Press(panel, Key.Enter, PhysicalKey.Enter);
-        Press(panel, Key.D1, PhysicalKey.Digit1, CommandModifier());
-        Check(editor.Text!.Length > before!.Length && demo.LastWritten is null && panel.IsOpen, "Enter inserts a line and panel shortcuts stay inactive.");
-        editor.Text = "";
-        Press(panel, Key.Enter, PhysicalKey.Enter, CommandModifier());
-        Check(demo.LastWritten is null && !Find<Button>(panel, "SubmitPreview").IsEnabled, "An empty draft cannot be pasted.");
-        editor.Text = "Draft\nwith changes";
-        Press(panel, Key.Enter, PhysicalKey.Enter, CommandModifier());
-        Check(demo.LastWritten is { Kind: ClipKind.Text, Text: "Draft\nwith changes" } && demo.PasteRequests == 1 && !panel.IsOpen,
-            "Only the edited copy is written once.");
-        Check(history.Store.Items.Select(item => (item.Id, item.Text, item.CollectionId)).SequenceEqual(original), "History is unchanged.");
-        panel.Open(positionOnScreen: false);
-        Flush(panel);
-        Check(!Find<Button>(panel, "ReviewCombination").IsEffectivelyVisible && !Find<Border>(panel, "ClipPreview").IsVisible,
-            "Selection and drafts end with the panel session.");
-    }
-    finally { panel.Close(); }
-});
-
-Run("Preview isolates images and removes deleted clips from a pending paste", () =>
-{
-    using var demo = new DemoPlatformServices();
-    var history = CreateHistory(demo, seed: true);
-    var panel = OpenPanel(demo, history);
-    try
-    {
-        var cards = Find<ListBox>(panel, "Cards");
-        var image = (ClipItem)cards.Items[3]!;
-        Press(panel, Key.Space, PhysicalKey.Space, RawInputModifiers.Shift);
         Press(panel, Key.Right, PhysicalKey.ArrowRight);
-        Press(panel, Key.Space, PhysicalKey.Space, RawInputModifiers.Shift);
+        var link = (ClipItem)cards.SelectedItem!;
         Press(panel, Key.Enter, PhysicalKey.Enter, CommandModifier());
-        history.Store.Remove(((ClipItem)cards.SelectedItem!).Id);
+        Check(demo.LastWritten is null && panel.IsOpen, "Only the documented Enter gestures paste a card.");
+        Press(panel, Key.Space, PhysicalKey.Space);
+        var preview = Find<Border>(panel, "ClipPreview");
+        Check(Find<SelectableTextBlock>(preview, "PreviewText").Text == link.Text &&
+            !preview.GetVisualDescendants().OfType<TextBox>().Any(), "The whole link is readable without an input field.");
+        panel.KeyTextInput("test");
+        Press(panel, Key.Delete, PhysicalKey.Delete);
+        Press(panel, Key.Enter, PhysicalKey.Enter, CommandModifier());
+        Press(panel, Key.D1, PhysicalKey.Digit1, CommandModifier());
+        Check(Find<SelectableTextBlock>(preview, "PreviewText").Text == link.Text && demo.LastWritten is null &&
+            history.Store.Items.Contains(link), "Clipboard actions and card shortcuts do not run in preview.");
+        Press(panel, Key.Space, PhysicalKey.Space);
+        Check(!preview.IsVisible && ReferenceEquals(cards.SelectedItem, link) && cards.IsKeyboardFocusWithin,
+            "Space returns to the same card.");
+        Press(panel, Key.Space, PhysicalKey.Space);
+        history.Store.Remove(link.Id);
         history.HistoryChanged();
         Flush(panel);
-        Check(!Find<Border>(panel, "ClipPreview").IsVisible && demo.LastWritten is null, "Removed items also close the draft.");
-        Click(panel, Find<Button>(panel, "ReviewCombination"));
-        Check(Find<TextBox>(panel, "PasteEditor").Text == ((ClipItem)cards.Items[0]!).Text, "Only the surviving clip remains.");
-        Click(panel, Find<Button>(panel, "BackToCards"));
-        Click(panel, Find<Button>(panel, "ClearSelection"));
-        Click(panel, Find<Button>(panel, "ImagesChip"));
-        var card = cards.ContainerFromIndex(0)!;
-        Check(!card.GetVisualDescendants().Any(v => v is Button { Name: "CombineClip" }), "Images cannot be mixed into plain text.");
-        Click(panel, Find<Button>(card, "PreviewClip"));
-        Check(HasText(panel, "320 × 180"), "Preview uses the original image size.");
-        var zoom = Find<Button>(panel, "ToggleZoom");
-        Click(panel, zoom);
-        var picture = (Image)Find<ScrollViewer>(panel, "PreviewImage").Content!;
-        Check(picture.Width * panel.RenderScaling == 320, "Actual size maps bitmap pixels to display pixels.");
-        Click(panel, zoom);
-        Check(double.IsNaN(picture.Width), "Fit restores the automatic size.");
-        Click(panel, Find<Button>(panel, "SubmitPreview"));
-        Check(ReferenceEquals(demo.LastWritten, image), "Image preview sends the original image.");
+        Check(!preview.IsVisible && preview.Child is null, "Removing a clip closes its preview.");
     }
     finally { panel.Close(); }
 });
 
-Run("Oversized combinations and clipboard errors leave the originals and draft available", () =>
+Run("Image preview fits the whole image and restores the panel after zoom", () =>
 {
-    var writer = new ThrowingClipboardWriter();
-    using var demo = new SetupDemo("Windows") { Writer = writer };
+    using var demo = new DemoPlatformServices();
     var history = CreateHistory(demo, seed: false);
-    history.Store.Add(new ClipItem { Text = new string('x', HistoryStore.MaxTextLength) });
-    history.Store.Add(new ClipItem { Text = "Original", IsPinned = true });
+    history.Store.Add(new ClipItem { Kind = ClipKind.Image, ImageBytes = DemoSamples.ExampleImage(5) });
     var panel = OpenPanel(demo, history);
     try
     {
-        string? feedback = null;
-        panel.Feedback += text => feedback = text;
-        Press(panel, Key.Space, PhysicalKey.Space, RawInputModifiers.Shift);
-        Press(panel, Key.Right, PhysicalKey.ArrowRight);
-        Press(panel, Key.Space, PhysicalKey.Space, RawInputModifiers.Shift);
-        Press(panel, Key.Enter, PhysicalKey.Enter, CommandModifier());
-        Check(feedback == Strings.Get("TextTooLong") && writer.Calls == 0 && !Find<Border>(panel, "ClipPreview").IsVisible,
-            "Review rejects an oversized combination without truncating it.");
-        Press(panel, Key.Space, PhysicalKey.Space, RawInputModifiers.Shift);
-        Press(panel, Key.Enter, PhysicalKey.Enter, CommandModifier());
-        var editor = Find<TextBox>(panel, "PasteEditor");
-        Check(editor.Text == "Original", "Removing a pick keeps the others.");
-        editor.Text = "Retry";
-        Press(panel, Key.Enter, PhysicalKey.Enter, CommandModifier());
-        Check(writer.Calls == 1 && demo.PasteRequests == 0 && editor.IsEffectivelyVisible && editor.Text == "Retry" &&
-            feedback == Strings.Get("ClipboardWriteFailed"), "The user can retry the failed paste.");
+        panel.Position = new PixelPoint(0, 400);
+        var height = panel.Height;
+        var origin = panel.Position;
+        Click(panel, Find<Button>(panel, "PreviewClip"));
+        var viewer = Find<ScrollViewer>(panel, "PreviewImage");
+        var picture = (Image)viewer.Content!;
+        Check(panel.Height > height && Math.Abs(panel.Position.Y + panel.Height - origin.Y - height) < 1,
+            "The panel grows upwards for a large image.");
+        Check(HasText(panel, "1600 × 900") && picture.Stretch == Stretch.Uniform &&
+            viewer.ScrollBarMaximum == default, "The image opens at its full aspect ratio without scrolling.");
+        var zoom = Find<Button>(panel, "ToggleZoom");
+        Click(panel, zoom);
+        Check(picture.Width * panel.RenderScaling == 1600 && viewer.ScrollBarMaximum.Y > 0, "Full size allows scrolling.");
+        Click(panel, zoom);
+        Check(double.IsNaN(picture.Width) && viewer.ScrollBarMaximum == default, "Fit restores the automatic size.");
+        Click(panel, Find<Button>(panel, "BackToCards"));
+        Check(panel.Height == height && panel.Position == origin && demo.LastWritten is null, "Back restores the drawer untouched.");
+        Press(panel, Key.Space, PhysicalKey.Space);
         panel.Dismiss();
         panel.Open(positionOnScreen: false);
         Flush(panel);
-        Check(!panel.GetVisualDescendants().OfType<TextBox>().Any(box => box.Name == "PasteEditor"), "Dismissal discards the draft.");
+        Check(Find<Border>(panel, "ClipPreview").Child is null && panel.Height == height, "Reopening starts on the cards.");
     }
     finally { panel.Close(); }
 });
@@ -1220,11 +1166,8 @@ Run("Views take their text sizes, icons, radii and gaps from the design tokens",
     try
     {
         Audit(panel);
-        Press(panel, Key.Space, PhysicalKey.Space, RawInputModifiers.Shift);
+        Press(panel, Key.Space, PhysicalKey.Space);
         Audit(panel);
-        Press(panel, Key.Enter, PhysicalKey.Enter, CommandModifier());
-        Audit(panel);
-        Press(panel, Key.Escape, PhysicalKey.Escape);
         Press(panel, Key.Escape, PhysicalKey.Escape);
         Click(panel, Find<Button>(panel, "NewCollectionButton"));
         Audit(panel);
@@ -1380,22 +1323,20 @@ if (args.Length == 2)
                 frame.Save(Path.Combine(directory, name + ".png"), PngBitmapEncoderOptions.Default);
                 if (name is "light" or "dark" or "rtl" or "ru")
                 {
+                    panel.Position = new PixelPoint(0, 400);
                     if (name == "ru")
                         panel.Width = 800;
                     Press(panel, Key.F, PhysicalKey.F, CommandModifier());
                     panel.KeyTextInput("field");
                     SaveFrame(panel, "search-" + name);
+                    Press(panel, Key.Down, PhysicalKey.ArrowDown);
+                    Press(panel, Key.Space, PhysicalKey.Space);
+                    SaveFrame(panel, "text-" + name);
                     Press(panel, Key.Escape, PhysicalKey.Escape);
-                    Press(panel, Key.Space, PhysicalKey.Space, RawInputModifiers.Shift);
+                    Press(panel, Key.Escape, PhysicalKey.Escape);
                     var forward = panel.FlowDirection == FlowDirection.LeftToRight;
-                    Press(panel, forward ? Key.Right : Key.Left, forward ? PhysicalKey.ArrowRight : PhysicalKey.ArrowLeft);
-                    Press(panel, Key.Space, PhysicalKey.Space, RawInputModifiers.Shift);
-                    SaveFrame(panel, "combine-" + name);
-                    Press(panel, Key.Enter, PhysicalKey.Enter, CommandModifier());
-                    SaveFrame(panel, "editor-" + name);
-                    Press(panel, Key.Escape, PhysicalKey.Escape);
-                    Press(panel, forward ? Key.Right : Key.Left, forward ? PhysicalKey.ArrowRight : PhysicalKey.ArrowLeft);
-                    Press(panel, forward ? Key.Right : Key.Left, forward ? PhysicalKey.ArrowRight : PhysicalKey.ArrowLeft);
+                    for (var i = 0; i < 3; i++)
+                        Press(panel, forward ? Key.Right : Key.Left, forward ? PhysicalKey.ArrowRight : PhysicalKey.ArrowLeft);
                     Press(panel, Key.Space, PhysicalKey.Space);
                     SaveFrame(panel, "image-" + name);
                 }

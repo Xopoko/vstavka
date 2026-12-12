@@ -25,13 +25,12 @@ internal sealed class ClipCardView : UserControl
     private readonly TextBlock _type;
     private readonly TextBlock _source;
     private readonly Border _body = new();
-    private readonly Button? _combine;
     private ClipSearch? _search;
 
     public ClipItem Item { get; }
 
     public ClipCardView(ClipItem item, DesktopHistory history, ClipSearch search,
-        Action togglePin, Action preview, Action toggleCombine)
+        Action togglePin, Action preview)
     {
         Item = item;
         _history = history;
@@ -50,25 +49,16 @@ internal sealed class ClipCardView : UserControl
         var inspect = PanelVisuals.IconButton(Symbol.Eye, Strings.Get("Preview"), preview);
         inspect.Classes.Add("card-action");
         inspect.Name = "PreviewClip";
-        var actions = SetupVisuals.Horizontal(0, inspect);
-        if (item.Kind != ClipKind.Image)
-        {
-            _combine = PanelVisuals.IconButton(Symbol.AddCircle, Strings.Get("AddToCombination"), toggleCombine);
-            _combine.Name = "CombineClip";
-            _combine.Classes.Add("card-action");
-            actions.Children.Add(_combine);
-        }
         var pinLabel = Strings.Get(item.IsPinned ? "Unpin" : "Pin");
         var pin = PanelVisuals.IconButton(Symbol.Pin, pinLabel, togglePin);
         pin.Content = PanelVisuals.Glyph(Symbol.Pin, IconSize.Control, item.IsPinned ? "AccentBrush" : null, item.IsPinned);
-        actions.Children.Add(pin);
 
         var header = new Grid { ColumnDefinitions = new("20,*,Auto"), Margin = new Thickness(Space.L, 0, Space.Xs, 0) };
         var glyph = PanelVisuals.Glyph(typeIcon, IconSize.Inline, item.Kind + "TypeBrush");
         glyph.HorizontalAlignment = HorizontalAlignment.Left;
         header.Children.Add(glyph);
         AddColumn(header, _type, 1);
-        AddColumn(header, actions, 2);
+        AddColumn(header, SetupVisuals.Horizontal(0, inspect, pin), 2);
 
         UpdateSearch(search);
         Grid.SetRow(_body, 1);
@@ -78,16 +68,6 @@ internal sealed class ClipCardView : UserControl
         AutomationProperties.SetName(this, item.Title);
         AttachedToVisualTree += (_, _) => LoadBitmaps();
         DetachedFromVisualTree += (_, _) => ReleaseBitmaps();
-    }
-
-    public void ShowOrder(int order, bool combining)
-    {
-        if (_combine is null)
-            return;
-        _combine.Classes.Set("combining", combining);
-        _combine.Classes.Set("chosen", order > 0);
-        _combine.Content = order > 0 ? order.ToString(Strings.Culture) : PanelVisuals.Glyph(Symbol.AddCircle, IconSize.Control);
-        PanelVisuals.NameButton(_combine, Strings.Get(order > 0 ? "RemoveFromCombination" : "AddToCombination"));
     }
 
     public void UpdateSearch(ClipSearch search)

@@ -163,18 +163,14 @@ inside. Text is inset by `Space.L` and media by `Space.M`.
 | Selected | Selected surface background and a 2-wide accent ring |
 | Focus (keyboard) | The same ring |
 
-The eye and add buttons appear on the selected card and under the pointer.
-While combining clips, every eligible card keeps its add button in view.
-A filled number replaces the plus on a picked card. The number gives the
-paste order, independent of the selection ring and the current filter.
-Search hits use semibold accent text on the selection brush.
+The eye appears on the selected card and under the pointer. Search hits
+use semibold accent text on the selection brush.
 
 ### Preview
 
-The drawer keeps its size and replaces the card row with the editor or
-image viewer. Back returns to the same results. The header pairs the action
-with its shortcut, and the rest of the space belongs to the clip. Image
-previews use the media brush and the same focus ring as the editor.
+Preview replaces the card row and grows upwards when the content needs
+more room. Text wraps in a centered reading column. Images fit the available
+space on the media brush. Back restores the drawer and the selected card.
 
 ### Field, select and switch
 
