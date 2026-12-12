@@ -179,6 +179,34 @@ Run("Image preview fits the whole image and restores the panel after zoom", () =
     finally { panel.Close(); }
 });
 
+Run("Recopying from another app cannot leave a preview outside the search results", () =>
+{
+    using var demo = new DemoPlatformServices();
+    var history = CreateHistory(demo, seed: false);
+    history.Store.Add(new ClipItem { Text = "Same text", SourceApp = "Original editor" });
+    var panel = OpenPanel(demo, history);
+    try
+    {
+        panel.KeyTextInput("original");
+        Flush(panel);
+        Press(panel, Key.Down, PhysicalKey.ArrowDown);
+        Press(panel, Key.Space, PhysicalKey.Space);
+        var preview = Find<Border>(panel, "ClipPreview");
+        Check(preview.IsVisible, "A match on source opens in preview.");
+        history.Store.Add(new ClipItem { Text = "Same text", SourceApp = "Original browser" });
+        history.HistoryChanged();
+        Flush(panel);
+        Check(preview.IsVisible && preview.GetVisualDescendants().OfType<TextBlock>().Any(x => x.Text == "Original browser"),
+            "The open preview tracks a new source that still matches.");
+        history.Store.Add(new ClipItem { Text = "Same text", SourceApp = "Other app" });
+        history.HistoryChanged();
+        Flush(panel);
+        Check(!preview.IsVisible && HasLabel(panel, "NoResults") && panel.IsOpen && Find<TextBox>(panel, "SearchBox").IsFocused,
+            "The stale result disappears and search is ready for another query.");
+    }
+    finally { panel.Close(); }
+});
+
 Run("Keyboard selection, Enter fallback, quick paste, and Escape", () =>
 {
     using var demo = new DemoPlatformServices();
@@ -212,6 +240,57 @@ Run("Keyboard selection, Enter fallback, quick paste, and Escape", () =>
     finally { panel.Close(); }
 });
 
+Run("Number shortcuts follow the visible cards after horizontal scrolling", () =>
+{
+    foreach (var language in new[] { "en", "ar" })
+    {
+        Strings.SetLanguage(language);
+        using var demo = new DemoPlatformServices();
+        var history = CreateHistory(demo, seed: false);
+        for (var i = 0; i < 20; i++)
+            history.Store.Add(new ClipItem { Text = $"Note {i}", CapturedAt = DateTimeOffset.UtcNow.AddMinutes(-i) });
+        var panel = OpenPanel(demo, history);
+        try
+        {
+            var cards = Find<ListBox>(panel, "Cards");
+            var scroll = (ScrollViewer)cards.Scroll!;
+            var first = cards.ContainerFromIndex(0)!;
+            var stride = first.Bounds.Width + first.Margin.Left + first.Margin.Right;
+            scroll.Offset = new Vector(stride * 6 - 20, 0);
+            Flush(panel);
+            var expected = cards.ContainerFromIndex(6)!;
+            Check(Math.Abs(Center(panel, expected).X - panel.Width / 2) > panel.Width / 4,
+                "The sixth offset puts the requested card at the leading edge.");
+            Press(panel, Key.D9, PhysicalKey.Digit9, CommandModifier());
+            Check(demo.LastWritten is null && panel.IsOpen, "A position outside the viewport must not paste a hidden clip.");
+            Press(panel, Key.D1, PhysicalKey.Digit1, CommandModifier());
+            Check(ReferenceEquals(demo.LastWritten, cards.Items[6]), "Ctrl+1 must not paste a card scrolled out of view.");
+        }
+        finally { panel.Close(); Strings.SetLanguage("en"); }
+    }
+});
+
+Run("Extra modifiers in search and plain text shortcuts on images never overwrite the clipboard", () =>
+{
+    using var demo = new DemoPlatformServices();
+    var panel = OpenPanel(demo, CreateHistory(demo, seed: true));
+    try
+    {
+        Press(panel, Key.F, PhysicalKey.F, CommandModifier());
+        Press(panel, Key.D2, PhysicalKey.Digit2, CommandModifier() | RawInputModifiers.Alt);
+        Check(demo.LastWritten is null && Find<TextBox>(panel, "SearchBox").IsFocused, "AltGr input stays in search.");
+        Click(panel, Find<Button>(panel, "ImagesChip"));
+        Press(panel, Key.F, PhysicalKey.F, CommandModifier());
+        Press(panel, Key.Down, PhysicalKey.ArrowDown);
+        Press(panel, Key.Enter, PhysicalKey.Enter, RawInputModifiers.Shift);
+        Press(panel, Key.D1, PhysicalKey.Digit1, CommandModifier() | RawInputModifiers.Shift);
+        Check(demo.LastWritten is null && panel.IsOpen, "An image has no plain text representation.");
+        Press(panel, Key.Enter, PhysicalKey.Enter);
+        Check(demo.LastWritten?.Kind == ClipKind.Image, "Ordinary image paste is unaffected.");
+    }
+    finally { panel.Close(); }
+});
+
 Run("Delete acts on the focused card row and keeps its selection", () =>
 {
     using var demo = new DemoPlatformServices();
@@ -227,6 +306,10 @@ Run("Delete acts on the focused card row and keeps its selection", () =>
             Press(panel, Key.Back, PhysicalKey.Backspace);
         Check(cards.Items.Count == count, "Delete on a filter leaves the selected card intact.");
 
+        var preview = Find<Button>(first, "PreviewClip");
+        Check(preview.Focus(NavigationMethod.Tab), "A card action can have keyboard focus.");
+        Press(panel, Key.Delete, PhysicalKey.Delete);
+        Check(cards.Items.Count == count, "A focused button does not delete a card.");
         first.Focus(NavigationMethod.Tab);
         Press(panel, Key.Right, PhysicalKey.ArrowRight);
         var next = cards.Items[2];
@@ -655,6 +738,14 @@ Run("Preview updates wait for an idle app with saved history", () =>
         history.HistoryChanged();
         Check(!windows.CanRestart, "A pending save prevents a restart.");
         PumpUntil(() => windows.CanRestart, "A successful save allows an idle restart.");
+        windows.OpenPanel();
+        Flush(windows.Panel);
+        var cards = Find<ListBox>(windows.Panel, "Cards");
+        var expired = (ClipItem)cards.Items[1]!;
+        expired.CapturedAt = DateTimeOffset.UtcNow.AddYears(-1);
+        history.SetOnboardingStep(1);
+        PumpUntil(() => !history.Store.Items.Contains(expired), "A settings save expires old items.");
+        Check(!cards.Items.Contains(expired), "Expiry during a save also refreshes the open row.");
     }
     finally
     {
@@ -721,6 +812,58 @@ Run("Pause and Clear discard clipboard events that were already in flight", () =
         Check(history.Store.Items.Single().Text == "Copied after clearing", "Only new copies can repopulate cleared history.");
     }
     finally { history.Stop(); }
+});
+
+Run("Reopening after an idle period drops expired results and retains protected clips", () =>
+{
+    using var demo = new DemoPlatformServices();
+    var history = CreateHistory(demo, seed: true);
+    history.Store.Settings.RetentionDays = 1;
+    var panel = OpenPanel(demo, history);
+    try
+    {
+        var cards = Find<ListBox>(panel, "Cards");
+        Press(panel, Key.Right, PhysicalKey.ArrowRight);
+        var expired = (ClipItem)cards.SelectedItem!;
+        panel.Dismiss();
+        Flush(panel);
+        // Move the existing captures past the cutoff without another copy or save.
+        foreach (var clip in history.Store.Items)
+            clip.CapturedAt = clip.CapturedAt.AddDays(-2);
+        panel.Open(positionOnScreen: false);
+        Flush(panel);
+        Check(!history.Store.Items.Contains(expired) && history.Store.Items.Count == 2 &&
+            cards.Items.Count == 1 && cards.SelectedItem is ClipItem { IsPinned: true },
+            "The idle panel and store must both respect retention before Enter can paste.");
+        Press(panel, Key.Enter, PhysicalKey.Enter);
+        Check(demo.LastWritten is { IsPinned: true }, "The expired selection was replaced.");
+    }
+    finally { panel.Close(); }
+});
+
+Run("A full protected history reports dropped captures and recovers when space is available", () =>
+{
+    using var monitor = new ClipboardMonitorDouble();
+    using var demo = new SetupDemo("Windows") { Monitor = monitor };
+    var history = CreateHistory(demo, seed: false);
+    history.Store.Settings.MaxItems = 1;
+    var pin = new ClipItem { Text = "Kept", IsPinned = true };
+    history.Store.Add(pin);
+    history.Start();
+    var panel = OpenPanel(demo, history);
+    try
+    {
+        monitor.Publish("New copy", DateTimeOffset.Now);
+        Flush(panel);
+        Check(HasText(panel, Strings.Format("PinnedItemLimit", 1)), "A skipped copy explains the exhausted limit.");
+        history.Store.Remove(pin.Id);
+        history.HistoryChanged();
+        monitor.Publish("Retry", DateTimeOffset.Now);
+        Flush(panel);
+        Check(history.Store.Items.Single().Text == "Retry" && history.CaptureNotice is null,
+            "The warning clears when capture resumes.");
+    }
+    finally { panel.Close(); history.Stop(); }
 });
 
 Run("Windows sound settings preview the draft and save independent preferences", () =>
@@ -893,6 +1036,32 @@ Run("The shortcut recorder validates, registers, saves and cancels", () =>
         Check(window.Step == 2 && history.Shortcut == "Ctrl+Alt+K", "An already reached dot navigates forward without resetting the shortcut.");
     }
     finally { window.Close(); history.Stop(); }
+});
+
+Run("Leaving the shortcut field releases the global shortcut", () =>
+{
+    using var demo = new SetupDemo("Windows");
+    var history = CreateHistory(demo, seed: false);
+    history.Start();
+    var toggles = 0;
+    history.ToggleRequested += () => toggles++;
+    var settings = new SettingsWindow(demo, history, animate: false);
+    settings.Show();
+    try
+    {
+        Flush(settings);
+        Click(settings, Find<Button>(settings, "ChangeShortcut"));
+        var recorder = Find<ShortcutRecorder>(settings, "ShortcutRecorder");
+        Check(recorder.IsRecording, "Recording begins.");
+        Find<TextBox>(settings, "MaxItemsSetting").Focus(NavigationMethod.Pointer);
+        Flush(settings);
+        demo.TriggerShortcut();
+        Check(!recorder.IsRecording && toggles == 1, "The recorder must not suppress the hotkey after focus leaves.");
+        Click(settings, Find<Button>(settings, "ChangeShortcut"));
+        Click(settings, Find<Button>(settings, "ChangeShortcut"));
+        Check(!recorder.IsRecording, "The cancel button still ends recording.");
+    }
+    finally { settings.Close(); history.Stop(); }
 });
 
 Run("Permission requests, live state and startup use the adapter", () =>

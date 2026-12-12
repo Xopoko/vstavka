@@ -337,6 +337,8 @@ internal sealed partial class PanelWindow : Window
             return;
         }
 
+        if (_history.Store.PruneExpired())
+            _history.HistoryChanged();
         StopMotion();
         CancelPreparation();
         if (_dismissing)
@@ -477,9 +479,14 @@ internal sealed partial class PanelWindow : Window
         _thumbnails.Prune();
         if (IsOpen)
         {
-            if (_previewItem is not null && !_history.Store.Items.Contains(_previewItem))
-                ClosePreview();
             Refresh();
+            if (_previewItem is not null)
+            {
+                if (!_visible.Contains(_previewItem))
+                    ClosePreview();
+                else if (_previewSource is not null)
+                    _previewSource.Text = _previewItem.SourceApp;
+            }
         }
         else if (!IsVisible && !_prepareQueued && _platform.Name == "Windows" && _filters.Count > 0)
         {
@@ -596,7 +603,7 @@ internal sealed partial class PanelWindow : Window
             scroller.Offset = default;
         if (focusCards)
             SelectCard(index);
-        if (rebuild && IsOpen && scroller is not null)
+        if (rebuild && IsOpen && _previewItem is null && scroller is not null)
             Reflow(before, scroller, offset);
 
         var total = store.Items.Count(item => item.CollectionId == collection);
@@ -830,6 +837,23 @@ internal sealed partial class PanelWindow : Window
             _cards.Focus(NavigationMethod.Directional);
     }
 
+    private ClipItem? VisibleCardAt(int position)
+    {
+        _cards.UpdateLayout();
+        if (_cards.Scroll is not ScrollViewer scroll)
+            return null;
+
+        // Use the center so a sliver of a clipped card never takes a shortcut.
+        // Container indices follow reading order in both LTR and RTL layouts.
+        foreach (var container in _cards.GetRealizedContainers().OrderBy(_cards.IndexFromContainer))
+        {
+            var x = container.Bounds.Center.X - scroll.Offset.X;
+            if (container.IsEffectivelyVisible && x >= 0 && x < scroll.Viewport.Width && position-- == 0)
+                return (container as ListBoxItem)?.Content as ClipItem;
+        }
+        return null;
+    }
+
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
         if (_dismissing)
@@ -841,7 +865,7 @@ internal sealed partial class PanelWindow : Window
             return;
 
         var plain = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-        var command = e.KeyModifiers.HasFlag(OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control);
+        var command = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
         var searchFocused = _search.IsKeyboardFocusWithin;
         var selected = _cards.SelectedItem as ClipItem;
         var focused = FocusManager?.GetFocusedElement();
@@ -857,7 +881,7 @@ internal sealed partial class PanelWindow : Window
             case Key.Escape:
                 Dismiss();
                 break;
-            case Key.F when command:
+            case Key.F when e.KeyModifiers == command:
                 _search.Focus(NavigationMethod.Tab);
                 _search.SelectAll();
                 break;
@@ -879,13 +903,16 @@ internal sealed partial class PanelWindow : Window
                 if (e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift)
                     _ = PasteAsync(selected, plain);
                 break;
-            case Key.Delete or Key.Back when (e.Key == Key.Delete || OperatingSystem.IsMacOS()) && _cards.IsKeyboardFocusWithin && selected is not null:
+            case Key.Delete or Key.Back when (e.Key == Key.Delete || OperatingSystem.IsMacOS()) &&
+                _cards.IsKeyboardFocusWithin && focused is not Button && selected is not null:
                 Delete(selected);
                 break;
             default:
-                if (!command || index < 0 || index >= _visible.Count)
+                // AltGr can arrive as Ctrl+Alt while typing into search.
+                if (index < 0 || (e.KeyModifiers & ~KeyModifiers.Shift) != command)
                     return;
-                _ = PasteAsync(_visible[index], plain);
+                if (VisibleCardAt(index) is { } item)
+                    _ = PasteAsync(item, plain);
                 break;
         }
         e.Handled = true;
@@ -953,7 +980,7 @@ internal sealed partial class PanelWindow : Window
 
     private async Task PasteAsync(ClipItem item, bool plain)
     {
-        if (_pasting || !TryWrite(item, plain))
+        if (_pasting || (plain && item.Kind == ClipKind.Image) || !TryWrite(item, plain))
             return;
         var practice = PracticeTarget?.Invoke();
         if (practice is null)

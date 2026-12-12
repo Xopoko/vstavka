@@ -100,13 +100,34 @@ internal sealed class ShortcutRecorder : UserControl
             if (IsRecording)
                 ShowHeldModifiers(Modifiers(e.KeyModifiers) & ~Modifier(e.Key));
         }, RoutingStrategies.Tunnel);
+        LostFocus += (_, _) =>
+        {
+            if (IsRecording)
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (!IsKeyboardFocusWithin)
+                        Cancel();
+                }, DispatcherPriority.Input);
+        };
+        Window? owner = null;
+        AttachedToVisualTree += (_, _) =>
+        {
+            owner = TopLevel.GetTopLevel(this) as Window;
+            if (owner is not null)
+                owner.Deactivated += OnWindowDeactivated;
+        };
         DetachedFromVisualTree += (_, _) =>
         {
+            if (owner is not null)
+                owner.Deactivated -= OnWindowDeactivated;
+            owner = null;
             Cancel();
             _savedTimer.Stop();
         };
         Refresh();
     }
+
+    private void OnWindowDeactivated(object? sender, EventArgs e) => Cancel();
 
     public void Cancel()
     {

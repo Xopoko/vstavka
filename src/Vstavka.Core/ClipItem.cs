@@ -37,7 +37,7 @@ public sealed class ClipItem
     {
         ClipKind.Image => Strings.Get("ImagePreview"),
         ClipKind.Files => string.Join(Environment.NewLine, Files.Select(FileName)),
-        _ => Text.Length <= 500 ? Text : Text[..500] + "…"
+        _ => Text.Length <= 500 ? Text : Shorten(Text, 500)
     };
 
     [JsonIgnore]
@@ -64,7 +64,9 @@ public sealed class ClipItem
         var trimmed = text.Trim();
         if (trimmed.Length is 4 or 7 or 9 && trimmed[0] == '#' && trimmed.AsSpan(1).IndexOfAnyExcept("0123456789abcdefABCDEF") < 0)
             return ClipKind.Color;
-        if (Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https")
+        // Uri.TryCreate also accepts line breaks and trailing prose in the path.
+        if (Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" &&
+            !trimmed.Any(char.IsWhiteSpace))
             return ClipKind.Link;
         return ClipKind.Text;
     }
@@ -124,8 +126,15 @@ public sealed class ClipItem
             line = line[..separator];
         line = line.Trim();
         if (line.Length > maxLength)
-            return string.Concat(line[..maxLength], "…");
+            return Shorten(line, maxLength);
         return line.Length == text.Length ? text : line.ToString();
+    }
+
+    private static string Shorten(ReadOnlySpan<char> text, int limit)
+    {
+        if (char.IsHighSurrogate(text[limit - 1]))
+            limit--;
+        return string.Concat(text[..limit], "…");
     }
 
     private static string FileName(string path) => Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));

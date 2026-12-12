@@ -399,13 +399,27 @@ public sealed class HistoryStore
         ApplyRetentionToItems();
     }
 
+    // The panel may have been idle for days. Check age without re-sorting history on every open.
+    public bool PruneExpired()
+    {
+        Settings.NormalizeRetention();
+        if (!RemoveExpiredItems())
+            return false;
+        PruneSourceIcons();
+        return true;
+    }
+
+    private bool RemoveExpiredItems()
+    {
+        if (Settings.RetentionDays == 0)
+            return false;
+        var cutoff = DateTimeOffset.UtcNow.AddDays(-Settings.RetentionDays);
+        return _items.RemoveAll(x => !IsProtected(x) && x.CapturedAt < cutoff) > 0;
+    }
+
     private void ApplyRetentionToItems()
     {
-        if (Settings.RetentionDays > 0)
-        {
-            var cutoff = DateTimeOffset.UtcNow.AddDays(-Settings.RetentionDays);
-            _items.RemoveAll(x => !IsProtected(x) && x.CapturedAt < cutoff);
-        }
+        RemoveExpiredItems();
         _items.Sort((left, right) =>
         {
             var pinOrder = right.IsPinned.CompareTo(left.IsPinned);

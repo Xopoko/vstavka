@@ -135,6 +135,14 @@ static void TestClipboardFormats()
     Check(Capture(LinuxClipboard.Text, Encode("#adf"), iconPath: "/some/editor.svg") is
         { Item.Kind: ClipKind.Color, Source.IconPng: null });
     Check(Capture(LinuxClipboard.Image, png)?.Item.ImageBytes == png);
+    var image = new ClipItem { Kind = ClipKind.Image, ImageBytes = png };
+    Check(LinuxClipboard.Write(image, false) == (LinuxClipboard.Image, png));
+    try
+    {
+        LinuxClipboard.Write(image, true);
+        throw new Exception("Plain image paste must not produce an empty text payload.");
+    }
+    catch (InvalidOperationException) { }
     Check(Capture(LinuxClipboard.Image, new byte[HistoryStore.MaxImageBytes + 1]) is null);
     var files = Capture(LinuxClipboard.Files, Encode(
         "# Comment\r\nfile:///home/test/a%20b\r\nfile://localhost/home/test/c\r\nfile://remote/share/d\r\nhttps://example.com/"));

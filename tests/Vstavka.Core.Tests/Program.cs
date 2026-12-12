@@ -42,6 +42,9 @@ try
         Check(settings.SoundEnabled && settings.PasteSoundEnabled && settings.StartAtLogin, "Requested defaults are enabled.");
         Check(settings.Volume == 0.45 && settings.RetentionDays == 30 && settings.MaxItems == 500 && settings.Hotkey == "Ctrl+Shift+V", "Expected defaults open history with Ctrl+Shift+V.");
         Check(ClipItem.DetectTextKind("https://example.com/path") == ClipKind.Link, "HTTPS link recognized.");
+        Check(ClipItem.DetectTextKind("https://example.com/path\nSee attached notes") == ClipKind.Text &&
+            ClipItem.DetectTextKind("https://example.com/one https://example.com/two") == ClipKind.Text,
+            "Notes and lists starting with a URL belong in the text filter.");
         Check(ClipItem.DetectTextKind("#aAcCfF") == ClipKind.Color && ClipItem.DetectTextKind("#abc") == ClipKind.Color, "Hex colors recognized.");
         Check(ClipItem.DetectTextKind("#nothex") == ClipKind.Text && ClipItem.DetectTextKind("file:///c:/private") == ClipKind.Text, "Other values are text.");
         Check(new ClipItem { Text = "\r\nA useful line\r\nAnother" }.Title == "A useful line", "Title ignores empty opening lines.");
@@ -372,6 +375,14 @@ try
             var expected = firstLine.Length <= 80 ? firstLine : firstLine[..80] + "…";
             Check(new ClipItem { Text = value }.Title == expected, "Title shows the same trimmed first nonempty line and ellipsis.");
         }
+    });
+
+    Run("Card labels do not split supplementary characters", () =>
+    {
+        var item = Text(new string('a', 79) + "🙂" + new string('b', 418) + "🚀 end");
+        var strict = new UTF8Encoding(false, true);
+        Check(strict.GetByteCount(item.Title) > 0 && strict.GetByteCount(item.Preview) > 0,
+            "Truncating the card title or body must leave valid Unicode.");
     });
 
     Run("Retention removes expired/unpinned entries and honors count", () =>

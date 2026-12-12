@@ -218,6 +218,8 @@ internal sealed class DesktopHistory
 
     public void HistoryChanged()
     {
+        if (CaptureNotice?.Code == "history-limit")
+            CaptureNotice = null;
         Changed?.Invoke();
         ScheduleSave();
     }
@@ -286,8 +288,12 @@ internal sealed class DesktopHistory
         if (Paused || capture.Item.CapturedAt <= _discardCapturesThrough)
             return;
         // A repeated copy updates the original entry even when Add returns false.
-        if (!Store.Add(capture.Item) && Store.LastRejectionReason is not null)
+        if (!Store.Add(capture.Item) && Store.LastRejectionReason is { } reason)
+        {
+            if (!Store.Settings.IsAppExcluded(capture.Item.SourceApp))
+                OnCaptureNotice(new PlatformNotice("history-limit", reason));
             return;
+        }
         CaptureNotice = null;
         if (capture.Source is { IconPng: { } png } source)
             Store.SetSourceIcon(source.Name, png);
@@ -319,7 +325,12 @@ internal sealed class DesktopHistory
         bool saved;
         try
         {
-            await Store.SaveAsync().ConfigureAwait(false);
+            // Capturing the save snapshot can also expire items while the panel is open.
+            var count = Store.Items.Count;
+            var save = Store.SaveAsync();
+            if (Store.Items.Count != count)
+                Changed?.Invoke();
+            await save.ConfigureAwait(false);
             saved = true;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException

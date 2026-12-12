@@ -94,8 +94,12 @@ internal static class LinuxClipboard
 
     public static (string Mime, byte[] Data) Write(ClipItem item, bool plainText)
     {
-        if (!plainText && item.Kind == ClipKind.Image && item.ImageBytes is { Length: > 0 } image)
+        if (item.Kind == ClipKind.Image)
+        {
+            if (plainText || item.ImageBytes is not { Length: > 0 } image)
+                throw new InvalidOperationException("The image has no clipboard data in the requested format.");
             return (Image, image);
+        }
         var text = item.Kind == ClipKind.Files ? string.Join('\n', item.Files) : item.Text;
         return (Text, Encoding.UTF8.GetBytes(text));
     }

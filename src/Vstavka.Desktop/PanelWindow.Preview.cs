@@ -15,6 +15,7 @@ internal sealed partial class PanelWindow
 {
     private readonly Border _preview = new() { Name = "ClipPreview", IsVisible = false, Margin = new Thickness(Space.Xl) };
     private ClipItem? _previewItem;
+    private TextBlock? _previewSource;
     private (double Height, PixelPoint Position)? _compactPanel;
 
     private void ShowPreview(ClipItem item)
@@ -61,7 +62,10 @@ internal sealed partial class PanelWindow
             viewer.Content = label;
         }
 
-        AddColumn(header, PanelVisuals.Label(details, TextSize.Caption, "MutedBrush"), 2);
+        var metadata = PanelVisuals.Label(details, TextSize.Caption, "MutedBrush");
+        if (item.Kind != ClipKind.Image)
+            _previewSource = metadata;
+        AddColumn(header, metadata, 2);
         var contents = new Grid { RowDefinitions = new("Auto,*"), RowSpacing = Space.L };
         contents.Children.Add(header);
         SetupVisuals.Add(contents, viewer, row: 1);
@@ -147,6 +151,7 @@ internal sealed partial class PanelWindow
         _preview.IsVisible = false;
         _preview.Child = null;
         _previewItem = null;
+        _previewSource = null;
         if (_compactPanel is { } compact)
         {
             Height = compact.Height;
@@ -154,7 +159,9 @@ internal sealed partial class PanelWindow
             _compactPanel = null;
         }
         _browser.IsVisible = true;
-        if (restoreFocus)
+        if (restoreFocus && _cards.SelectedIndex < 0 && !_query.IsEmpty)
+            _search.Focus(NavigationMethod.Directional);
+        else if (restoreFocus)
             SelectCard(_cards.SelectedIndex);
     }
 }
