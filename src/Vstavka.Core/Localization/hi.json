@@ -180,7 +180,7 @@
   "StatusOn": "चालू",
   "Installed": "स्थापित",
   "Install": "स्थापित करें",
-  "OpenGnomeExtensions": "GNOME एक्सटेंशन खोलें",
+  "GnomeInstallationInstructions": "इंस्टॉल करने के निर्देश",
   "PermissionNotAvailable": "उपलब्ध नहीं",
   "InstallingGnomeHelper": "इंस्टॉल हो रहा है…",
   "GnomeInstallFailed": "GNOME सहायक इंस्टॉल नहीं हो सका। फिर कोशिश करें।",

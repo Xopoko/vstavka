@@ -180,7 +180,7 @@
   "StatusOn": "Aktif",
   "Installed": "Dipasang",
   "Install": "Instal",
-  "OpenGnomeExtensions": "Buka Ekstensi GNOME",
+  "GnomeInstallationInstructions": "Petunjuk instalasi",
   "PermissionNotAvailable": "Tidak tersedia",
   "InstallingGnomeHelper": "Menginstal…",
   "GnomeInstallFailed": "Pendukung GNOME gagal diinstal. Coba lagi.",

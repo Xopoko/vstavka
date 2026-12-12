@@ -4,11 +4,11 @@ The extension lets Vstavka read clipboard changes, set the clipboard, register a
 
 ## Snap companion
 
-[**Vstavka Clipboard for Snap**](https://extensions.gnome.org/extension/11930/vstavka-clipboard-for-snap/) is the companion for installations from the
-Snap Store. Enable it in GNOME Extensions, then choose a panel shortcut in
-Vstavka. The app detects the companion automatically. The companion talks only
-to the confined Vstavka process through a private connection in the app's local
-runtime directory. It does not keep its own history.
+**Vstavka Clipboard for Snap** is the companion for installations from the
+Snap Store. Follow the [installation instructions](../README.md#snap-on-gnome-wayland)
+for GNOME Wayland. The companion talks only to the confined Vstavka process
+through a private connection in the app's local runtime directory. It does not
+keep its own history.
 
 To package the companion for the GNOME Extensions catalog, run
 `bash scripts/package-gnome-snap-extension.sh` from the repository root. The

@@ -792,7 +792,7 @@ internal sealed partial class PanelWindow : Window
                     "pasteboard-access-approval" => "Allow",
                     "pasteboard-access-denied" => "OpenSettings",
                     "gnome-extension-missing" => "Install",
-                    "linux-snap-extension-needed" => "OpenGnomeExtensions",
+                    "linux-snap-extension-needed" => "GnomeInstallationInstructions",
                     "gnome-helper-restart" => "SignOut",
                     "shortcut-unavailable" or "shortcut-not-set" => "Settings",
                     _ => "GrantAccess"

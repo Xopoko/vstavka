@@ -180,7 +180,7 @@
   "StatusOn": "Увімкнено",
   "Installed": "встановлено",
   "Install": "встановити",
-  "OpenGnomeExtensions": "Відкрити розширення GNOME",
+  "GnomeInstallationInstructions": "Інструкція зі встановлення",
   "PermissionNotAvailable": "Недоступно",
   "InstallingGnomeHelper": "Встановлення…",
   "GnomeInstallFailed": "Не вдалося встановити помічник GNOME. Спробуйте ще раз.",

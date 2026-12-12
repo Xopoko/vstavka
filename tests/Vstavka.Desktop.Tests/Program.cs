@@ -1201,8 +1201,8 @@ Run("The GNOME Snap waits for a chosen shortcut and a live extension", () =>
 
         Advance(window, 2);
         var action = Find<Button>(window, "Request-gnome-snap-helper");
-        Check(HasLabel(window, "PermissionsGnomeTitle") && Equals(action.Content, Strings.Get("OpenGnomeExtensions")),
-            "The guide explains the GNOME requirement and offers to open the extension page.");
+        Check(HasLabel(window, "PermissionsGnomeTitle") && Equals(action.Content, Strings.Get("GnomeInstallationInstructions")),
+            "The guide explains the GNOME requirement and offers installation instructions.");
         Click(window, action);
         Check(opened && !history.InstallingGnomeHelper && !HasLabel(window, "SignOutToFinish"),
             "The Snap action opens the page without a local installation or sign-out flow.");

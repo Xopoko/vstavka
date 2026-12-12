@@ -180,7 +180,7 @@
   "StatusOn": "Đã bật",
   "Installed": "Đã cài đặt",
   "Install": "cài đặt",
-  "OpenGnomeExtensions": "Mở Tiện ích mở rộng GNOME",
+  "GnomeInstallationInstructions": "Hướng dẫn cài đặt",
   "PermissionNotAvailable": "Không khả dụng",
   "InstallingGnomeHelper": "Đang cài đặt…",
   "GnomeInstallFailed": "Không thể cài đặt trình trợ giúp GNOME. Hãy thử lại.",

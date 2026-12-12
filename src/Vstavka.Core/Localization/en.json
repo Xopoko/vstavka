@@ -179,7 +179,7 @@
   "StatusOn": "On",
   "Installed": "Installed",
   "Install": "Install",
-  "OpenGnomeExtensions": "Open GNOME Extensions",
+  "GnomeInstallationInstructions": "Installation instructions",
   "PermissionNotAvailable": "Not available",
   "InstallingGnomeHelper": "Installing…",
   "GnomeInstallFailed": "Could not install the GNOME helper. Try again.",

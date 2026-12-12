@@ -180,7 +180,7 @@
   "StatusOn": "চালু",
   "Installed": "ইনস্টল করা হয়েছে",
   "Install": "ইনস্টল করুন",
-  "OpenGnomeExtensions": "GNOME এক্সটেনশন খুলুন",
+  "GnomeInstallationInstructions": "ইনস্টলেশনের নির্দেশাবলি",
   "PermissionNotAvailable": "উপলভ্য নয়",
   "InstallingGnomeHelper": "ইনস্টল হচ্ছে…",
   "GnomeInstallFailed": "GNOME সহায়ক ইনস্টল করা যায়নি। আবার চেষ্টা করুন।",

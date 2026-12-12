@@ -180,7 +180,7 @@
   "StatusOn": "Açık",
   "Installed": "Yüklendi",
   "Install": "Yükle",
-  "OpenGnomeExtensions": "GNOME Uzantılarını aç",
+  "GnomeInstallationInstructions": "Kurulum talimatları",
   "PermissionNotAvailable": "Kullanılamıyor",
   "InstallingGnomeHelper": "Yükleniyor…",
   "GnomeInstallFailed": "GNOME yardımcısı yüklenemedi. Tekrar deneyin.",

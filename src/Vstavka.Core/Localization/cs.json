@@ -180,7 +180,7 @@
   "StatusOn": "Zapnuto",
   "Installed": "Instalováno",
   "Install": "Instalovat",
-  "OpenGnomeExtensions": "Otevřít rozšíření GNOME",
+  "GnomeInstallationInstructions": "Pokyny k instalaci",
   "PermissionNotAvailable": "Není k dispozici",
   "InstallingGnomeHelper": "Instaluje se…",
   "GnomeInstallFailed": "Pomocníka GNOME se nepodařilo nainstalovat. Zkuste to znovu.",

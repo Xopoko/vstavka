@@ -19,7 +19,7 @@ public sealed class LinuxPlatformServices : IPlatformServices, IPasteService, IP
         : this(Environment.GetEnvironmentVariable, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             GnomeDesktop.TryConnect, X11Desktop.TryConnect, SecretServiceKeyStore.TryCreate,
             LinuxProcess.GetExecutable(), AppContext.BaseDirectory, LinuxProcess.Run,
-            GnomeDesktop.TryConnectSnap, GnomeSnapSocket.OpenCatalog)
+            GnomeDesktop.TryConnectSnap, GnomeSnapSocket.OpenInstructions)
     {
     }
 
@@ -69,7 +69,7 @@ public sealed class LinuxPlatformServices : IPlatformServices, IPasteService, IP
             [new("linux-snap-history-session-only", "Clipboard history lasts for this session. To keep it across restarts, unlock your keyring in a desktop session with the Secret portal and reopen Vstavka.")],
         _ when _desktop is not null => [],
         _ when _isSnapGnome =>
-            [new("linux-snap-extension-needed", "Enable Vstavka in GNOME Extensions to use clipboard history on Wayland.", _openSnapHelper)],
+            [new("linux-snap-extension-needed", "Install and enable the Vstavka GNOME Shell extension to use clipboard history on Wayland.", _openSnapHelper)],
         _ when _isSnap && _session == LinuxSession.Wayland =>
             [new("linux-snap-x11-required", "Sign in to an X11 desktop session to capture clipboard history with this Snap.")],
         _ when _helper is not null => [_helper.Permission(_shell) switch

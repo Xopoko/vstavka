@@ -9,14 +9,14 @@ internal static partial class GnomeSnapSocket
 {
     private const string BusDaemon = "org.freedesktop.DBus";
     private const string Shell = "org.gnome.Shell";
-    private const string ExtensionUrl = "https://extensions.gnome.org/extension/11930/vstavka-clipboard-for-snap/";
+    private const string InstructionsUrl = "https://github.com/Xopoko/vstavka#snap-on-gnome-wayland";
     private const int SolSocket = 1;
     private const int SoPeerCred = 17;
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(2);
 
-    public static void OpenCatalog() => _ = OpenCatalogAsync();
+    public static void OpenInstructions() => _ = OpenInstructionsAsync();
 
-    private static async Task OpenCatalogAsync()
+    private static async Task OpenInstructionsAsync()
     {
         if (DBusAddress.Session is not { } address)
             return;
@@ -38,7 +38,7 @@ internal static partial class GnomeSnapSocket
         writer.WriteMethodCallHeader(destination: "org.freedesktop.portal.Desktop", path: "/org/freedesktop/portal/desktop",
             @interface: "org.freedesktop.portal.OpenURI", member: "OpenURI", signature: "ssa{sv}");
         writer.WriteString(string.Empty);
-        writer.WriteString(ExtensionUrl);
+        writer.WriteString(InstructionsUrl);
         writer.WriteDictionaryEnd(writer.WriteDictionaryStart());
         return writer.CreateMessage();
     }

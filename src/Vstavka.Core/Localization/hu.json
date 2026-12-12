@@ -180,7 +180,7 @@
   "StatusOn": "Be",
   "Installed": "Telepítve",
   "Install": "Telepítés",
-  "OpenGnomeExtensions": "GNOME-bővítmények megnyitása",
+  "GnomeInstallationInstructions": "Telepítési útmutató",
   "PermissionNotAvailable": "Nem érhető el",
   "InstallingGnomeHelper": "Telepítés…",
   "GnomeInstallFailed": "Nem sikerült telepíteni a GNOME-segédet. Próbálja újra.",

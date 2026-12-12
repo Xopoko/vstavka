@@ -180,7 +180,7 @@
   "StatusOn": "已開啟",
   "Installed": "已安裝",
   "Install": "安裝",
-  "OpenGnomeExtensions": "開啟 GNOME 擴充套件",
+  "GnomeInstallationInstructions": "安裝說明",
   "PermissionNotAvailable": "無法使用",
   "InstallingGnomeHelper": "正在安裝…",
   "GnomeInstallFailed": "無法安裝 GNOME 輔助程式。請再試一次。",

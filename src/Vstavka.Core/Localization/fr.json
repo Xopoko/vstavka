@@ -180,7 +180,7 @@
   "StatusOn": "Activé",
   "Installed": "Installé",
   "Install": "Installer",
-  "OpenGnomeExtensions": "Ouvrir les extensions GNOME",
+  "GnomeInstallationInstructions": "Instructions d’installation",
   "PermissionNotAvailable": "Indisponible",
   "InstallingGnomeHelper": "Installation…",
   "GnomeInstallFailed": "Impossible d’installer l’extension GNOME. Réessayez.",

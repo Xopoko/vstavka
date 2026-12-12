@@ -180,7 +180,7 @@
   "StatusOn": "مفعّل",
   "Installed": "تم التثبيت",
   "Install": "تثبيت",
-  "OpenGnomeExtensions": "فتح إضافات GNOME",
+  "GnomeInstallationInstructions": "تعليمات التثبيت",
   "PermissionNotAvailable": "غير متاح",
   "InstallingGnomeHelper": "جارٍ التثبيت…",
   "GnomeInstallFailed": "تعذّر تثبيت مساعد GNOME. حاول مرة أخرى.",

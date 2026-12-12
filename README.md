@@ -43,19 +43,22 @@ into 24 languages.
 | Panel shortcut | Ctrl+Shift+V | ⇧⌘V | Ctrl+Alt+V by default on X11. Choose a shortcut on Snap with GNOME Wayland. |
 
 The desktop app uses [Avalonia](https://avaloniaui.net/) on all three platforms.
-Windows builds play optional clipboard sounds. Vstavka 1.0.0 from the Snap Store
-requires X11. Version 1.1.0 adds [GNOME on Wayland](#snap-on-gnome-wayland).
+Windows builds play optional clipboard sounds. On Ubuntu, the Snap works
+directly on X11 and uses a [companion extension on GNOME Wayland](#snap-on-gnome-wayland).
 The Ubuntu source build uses a bundled GNOME helper compatible with GNOME 46–51.
 
 ### Snap on GNOME Wayland
 
-Vstavka 1.1.0 is available from the Snap Store's candidate channel while the
-companion is in GNOME review. Install it with `sudo snap install vstavka --candidate`.
+The Snap companion supports GNOME 46 and 50. While the extension is under
+[review in the GNOME catalog](https://extensions.gnome.org/review/78941), download
+[Vstavka Clipboard for Snap](https://github.com/Xopoko/vstavka/releases/download/v1.3.0/vstavka-snap%40xopoko.github.io.zip).
 
-In Vstavka 1.1.0, open **GNOME Extensions** from the first-run guide or
-**Settings → Permissions** and enable [Vstavka Clipboard for Snap](https://extensions.gnome.org/extension/11930/vstavka-clipboard-for-snap/).
-Choose a shortcut in Vstavka. The companion supports GNOME 46 and 50, and the
-Snap detects whether it is enabled.
+1. In the directory containing the ZIP, run
+   `gnome-extensions install --force vstavka-snap@xopoko.github.io.zip`.
+2. Sign out and sign back in to load the extension.
+3. Run `gnome-extensions enable vstavka-snap@xopoko.github.io` or enable
+   **Vstavka Clipboard for Snap** in the Extensions app.
+4. Open Vstavka and choose a panel shortcut. The app detects the extension automatically.
 
 ## Using Vstavka
 

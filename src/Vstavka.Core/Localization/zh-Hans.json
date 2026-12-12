@@ -180,7 +180,7 @@
   "StatusOn": "已开启",
   "Installed": "已安装",
   "Install": "安装",
-  "OpenGnomeExtensions": "打开 GNOME 扩展",
+  "GnomeInstallationInstructions": "安装说明",
   "PermissionNotAvailable": "不可用",
   "InstallingGnomeHelper": "正在安装…",
   "GnomeInstallFailed": "无法安装 GNOME 助手。请重试。",

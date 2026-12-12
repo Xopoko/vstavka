@@ -180,7 +180,7 @@
   "StatusOn": "เปิดอยู่",
   "Installed": "ติดตั้งแล้ว",
   "Install": "ติดตั้ง",
-  "OpenGnomeExtensions": "เปิดส่วนขยาย GNOME",
+  "GnomeInstallationInstructions": "คำแนะนำการติดตั้ง",
   "PermissionNotAvailable": "ไม่พร้อมใช้งาน",
   "InstallingGnomeHelper": "กำลังติดตั้ง…",
   "GnomeInstallFailed": "ติดตั้งตัวช่วย GNOME ไม่สำเร็จ ลองอีกครั้ง",

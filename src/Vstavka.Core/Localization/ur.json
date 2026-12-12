@@ -180,7 +180,7 @@
   "StatusOn": "فعال",
   "Installed": "انسٹال",
   "Install": "انسٹال کریں۔",
-  "OpenGnomeExtensions": "GNOME ایکسٹینشنز کھولیں",
+  "GnomeInstallationInstructions": "تنصیب کی ہدایات",
   "PermissionNotAvailable": "دستیاب نہیں",
   "InstallingGnomeHelper": "انسٹال ہو رہا ہے…",
   "GnomeInstallFailed": "GNOME کا معاون انسٹال نہیں ہو سکا۔ دوبارہ کوشش کریں۔",

@@ -180,7 +180,7 @@
   "StatusOn": "オン",
   "Installed": "インストール済み",
   "Install": "インストール",
-  "OpenGnomeExtensions": "GNOME 拡張機能を開く",
+  "GnomeInstallationInstructions": "インストール手順",
   "PermissionNotAvailable": "利用できません",
   "InstallingGnomeHelper": "インストール中…",
   "GnomeInstallFailed": "GNOME ヘルパーをインストールできませんでした。もう一度お試しください。",

@@ -180,7 +180,7 @@
   "StatusOn": "روشن",
   "Installed": "نصب شده است",
   "Install": "نصب کنید",
-  "OpenGnomeExtensions": "افزونه‌های گنوم را باز کنید",
+  "GnomeInstallationInstructions": "راهنمای نصب",
   "PermissionNotAvailable": "در دسترس نیست",
   "InstallingGnomeHelper": "در حال نصب…",
   "GnomeInstallFailed": "نصب ابزار کمکی GNOME ممکن نشد. دوباره تلاش کنید.",

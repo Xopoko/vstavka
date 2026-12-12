@@ -9,8 +9,9 @@ description: |
   collections. Saved clipboard history is encrypted locally when your desktop
   provides the Secret portal.
 
-  Use Vstavka on X11 or GNOME Wayland. On GNOME Wayland, install and enable
-  the Vstavka companion extension once.
+  On X11, Vstavka works after installation. On GNOME Wayland (GNOME 46 and
+  50), install and enable Vstavka Clipboard for Snap first. Get the extension
+  and instructions at https://github.com/Xopoko/vstavka#snap-on-gnome-wayland.
 grade: stable
 confinement: strict
 license: MIT
